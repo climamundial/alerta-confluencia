@@ -1,5 +1,5 @@
 /* Alerta Confluencia · service worker: funciona sin internet y revisa el color de alerta */
-var V = "ac-v2";
+var V = "ac-v3";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icono-180.png", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png"];
 var ORD = ["normal", "met", "bla", "ver", "ama", "roj", "e"];
 var NOM = { met: "Alerta meteorológica", bla: "Alerta blanca", ver: "Alerta verde", ama: "Alerta amarilla", roj: "Alerta roja", e: "Orden de evacuación" };
@@ -47,7 +47,7 @@ function checkAlert() {
         if (self.navigator.setAppBadge) jobs.push(a.k === "normal" ? self.navigator.clearAppBadge() : self.navigator.setAppBadge());
         if (ORD.indexOf(a.k) > ORD.indexOf(z.last || "normal") && self.Notification && Notification.permission === "granted") {
           jobs.push(self.registration.showNotification((a.sim ? "SIMULACRO · " : "") + NOM[a.k] + " en tu zona", {
-            body: a.msg || "Abrí Alerta Confluencia para ver qué hacer.", icon: "icono-192.png", tag: "alerta", renotify: true, data: { url: "./#emergencia" }
+            body: a.msg || "Abrí Alerta Confluencia para ver qué hacer.", icon: "icono-192.png", vibrate: ORD.indexOf(a.k) >= 5 ? [400, 150, 400, 150, 600] : ORD.indexOf(a.k) === 4 ? [250, 120, 250] : [250], silent: false, tag: "alerta", renotify: true, data: { url: "./#emergencia" }
           }));
         }
         z.last = a.k;

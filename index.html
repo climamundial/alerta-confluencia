@@ -2024,7 +2024,30 @@ function alertApply(){var a=alertNow(),c=AL_COL[a.k],root=document.documentEleme
     else{bar.className="alertbar hidden";bar.innerHTML="";bar.removeAttribute("style");}}
   try{if(navigator.setAppBadge){if(c)navigator.setAppBadge().catch(function(){});else navigator.clearAppBadge().catch(function(){});}}catch(err){}
   swZone(a);
-  if(a.k==="roj"||a.k==="e")alSheetOpen(a);}
+  if(a.k==="roj"||a.k==="e")alSheetOpen(a);
+  alAttention(a);}
+/* Vibración y sonido cuando aparece o cambia una alerta */
+var alAud=null,alPend=null,alPendV=null;
+function alSig(a){return a.k+"|"+a.upd+"|"+a.where+"|"+(a.sim?1:0);}
+function alAttention(a){if(a.k==="normal")return;var sg=alSig(a),old="";try{old=localStorage.getItem("ac-alerta-sono")||"";}catch(err){}if(old===sg)return;
+  try{localStorage.setItem("ac-alerta-sono",sg);}catch(err){}
+  if(document.hidden&&window.Notification&&Notification.permission==="granted"&&"serviceWorker" in navigator&&!IN_CLAUDE){
+    navigator.serviceWorker.ready.then(function(reg){reg.showNotification((a.sim?"SIMULACRO · ":"")+AL_COL[a.k][2]+" en "+a.where,{body:a.msg||"Abrí Alerta Confluencia para ver qué hacer.",icon:"icono-192.png",tag:"alerta",renotify:true,vibrate:alVibPat(a.k),data:{url:"./#emergencia"}});}).catch(function(){});
+    alPend=a.k;alPendV=a.k;return;}
+  alPend=a.k;alPendV=a.k;alRing();}
+function alVibPat(k){var l=AL_ORD.indexOf(k);return l>=5?[400,150,400,150,600]:l===4?[250,120,250]:[250];}
+function alTones(k){var l=AL_ORD.indexOf(k);return l>=5?[[880,.22],[660,.22],[880,.22],[660,.22],[880,.4]]:l===4?[[880,.16],[0,.1],[880,.16]]:[[740,.2]];}
+function alRing(){if(alPendV){try{if(!navigator.vibrate||navigator.vibrate(alVibPat(alPendV)))alPendV=null;}catch(err){alPendV=null;}}
+  var k=alPend;if(!k)return;
+  try{var C=window.AudioContext||window.webkitAudioContext;if(!C){alPend=null;return;}
+    if(!alAud)alAud=new C();
+    var play=function(){if(alAud.state!=="running"||alPend!==k)return;alPend=null;var t=alAud.currentTime+.03;
+      alTones(k).forEach(function(p){if(p[0]){var o=alAud.createOscillator(),g=alAud.createGain();o.type="sine";o.frequency.value=p[0];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.02);g.gain.setValueAtTime(.3,t+p[1]-.04);g.gain.linearRampToValueAtTime(0,t+p[1]);o.connect(g);g.connect(alAud.destination);o.start(t);o.stop(t+p[1]+.02);}t+=p[1]+.05;});};
+    if(alAud.state==="running")play();else alAud.resume().then(play).catch(function(){});
+  }catch(err){}}
+/* Sin un toque previo el celular no deja sonar ni vibrar: queda pendiente hasta el primer toque */
+document.addEventListener("pointerdown",function(){if(alPend||alPendV)alRing();},{passive:true,capture:true});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&(alPend||alPendV))alRing();});
 function alAckKey(){var a=alertNow();return a.k+"|"+a.upd+"|"+a.where;}
 function alAck(){try{localStorage.setItem("ac-alerta-ok",alAckKey());}catch(err){}}
 function alSheetOpen(a){var ok="";try{ok=localStorage.getItem("ac-alerta-ok")||"";}catch(err){}if(ok===alAckKey())return;
@@ -2032,7 +2055,7 @@ function alSheetOpen(a){var ok="";try{ok=localStorage.getItem("ac-alerta-ok")||"
   $("alPanel").style.borderTopColor=c[0];
   $("alPanel").innerHTML='<div class="eyebrow" style="color:'+(a.k==="e"?"#7a0f0f":"var(--r)")+'">'+esc(a.where)+'</div><h2 id="alTitle" style="margin:4px 0 8px">'+(a.sim?'Simulacro: ':'')+esc(c[2])+'</h2>'+(a.msg?'<p>'+esc(a.msg)+'</p>':'')+(first?'<p style="font-size:1.15rem"><b>'+esc(first)+'.</b></p>':'')+'<p class="small muted">Confirmalo con Defensa Civil por radio, TV o el 103.</p><button class="btn block" data-alertgo="'+a.k+'" style="min-height:56px;margin-top:10px">Ver qué hacer, paso a paso</button><button class="btn ghost block" id="alOk" style="margin-top:8px">Entendido</button>';
   $("alSheet").classList.remove("hidden");
-  try{if(navigator.vibrate)navigator.vibrate([300,150,300]);}catch(err){}}
+}
 function swZone(a){if(IN_CLAUDE||!("caches" in window))return;var l=LOCMAP[S.loc],z=JSON.stringify({loc:slug(S.loc),reg:l?slug(l.region):"",last:a.k});if(z===zoneKey)return;zoneKey=z;
   caches.open("ac-meta").then(function(cc){return cc.put("./__zona",new Response(z,{headers:{"Content-Type":"application/json"}}));}).catch(function(){});}
 

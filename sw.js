@@ -1,5 +1,5 @@
 /* Alerta Confluencia · service worker: funciona sin internet y revisa el color de alerta */
-var V = "ac-v4";
+var V = "ac-v5";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icono-180.png", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./icono-badge-96.png"];
 var ORD = ["normal", "met", "bla", "ver", "ama", "roj", "e"];
 var NOM = { met: "Alerta meteorológica", bla: "Alerta blanca", ver: "Alerta verde", ama: "Alerta amarilla", roj: "Alerta roja", e: "Orden de evacuación" };
@@ -46,8 +46,8 @@ function checkAlert() {
         var a = resolve(d, z), jobs = [];
         if (self.navigator.setAppBadge) jobs.push(a.k === "normal" ? self.navigator.clearAppBadge() : self.navigator.setAppBadge());
         if (ORD.indexOf(a.k) > ORD.indexOf(z.last || "normal") && self.Notification && Notification.permission === "granted") {
-          jobs.push(self.registration.showNotification((a.sim ? "SIMULACRO · " : "") + NOM[a.k] + " en tu zona", {
-            body: a.msg || "Abrí Alerta Confluencia para ver qué hacer.", icon: "icono-192.png", vibrate: ORD.indexOf(a.k) >= 5 ? [400, 150, 400, 150, 600] : ORD.indexOf(a.k) === 4 ? [250, 120, 250] : [250], silent: false, tag: "alerta", renotify: true, data: { url: "./#emergencia" }
+          jobs.push(self.registration.showNotification(({ met: "🔵", bla: "⚪", ver: "🟢", ama: "🟡", roj: "🔴", e: "⛔" }[a.k] || "") + " " + (a.sim ? "SIMULACRO · " : "") + NOM[a.k] + " en tu zona", {
+            body: a.msg || "Abrí Alerta Confluencia para ver qué hacer.", icon: "icono-192.png", vibrate: vib(a.k), requireInteraction: ORD.indexOf(a.k) >= 4, silent: false, tag: "alerta", renotify: true, data: { url: "./#emergencia" }
           }));
         }
         z.last = a.k;
@@ -68,14 +68,17 @@ self.addEventListener("notificationclick", function (e) {
 });
 
 /* ---------- Avisos con la app cerrada (Web Push) ---------- */
-function vib(k) { var l = ORD.indexOf(k); return l >= 5 ? [400, 150, 400, 150, 600] : l === 4 ? [250, 120, 250] : l > 0 ? [250] : []; }
+var VIB = { met: [150, 80, 150], bla: [150, 80, 150], ver: [250, 120, 250, 120, 250], ama: [400, 150, 400, 150, 400, 150, 400],
+  roj: [700, 200, 700, 200, 700, 200, 700, 200, 700], e: [200, 100, 200, 100, 200, 300, 600, 200, 600, 200, 600, 300, 200, 100, 200, 100, 200] };
+function vib(k) { return VIB[k] || []; }
 self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "Alerta Confluencia", body: e.data ? e.data.text() : "" }; }
   var k = ORD.indexOf(d.k) >= 0 ? d.k : "normal", l = ORD.indexOf(k);
   var jobs = [self.registration.showNotification(d.title || "Alerta Confluencia", {
     body: d.body || "", icon: "icono-192.png", badge: "icono-badge-96.png", tag: "alerta", renotify: true,
-    requireInteraction: l >= 5, vibrate: vib(k), silent: k === "normal", data: { url: d.url || "./" }
+    requireInteraction: l >= 4, vibrate: vib(k), silent: k === "normal", data: { url: d.url || "./" },
+    actions: l >= 1 ? [{ action: "ver", title: "Qué hacer" }] : []
   })];
   if (self.navigator.setAppBadge) jobs.push((k === "normal" ? self.navigator.clearAppBadge() : self.navigator.setAppBadge()).catch(function () {}));
   jobs.push(caches.open("ac-meta").then(function (c) {

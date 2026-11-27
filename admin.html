@@ -335,7 +335,7 @@ function pushHTML(){
   if(G.keys)return h+keysHTML();
   h+='<details'+(G.push?'':' open')+' style="margin-top:8px"><summary><b>Paso 1 · Crear la base de datos (Firebase, gratis)</b></summary><ol class="how">'+
     '<li>Entrá a <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> con tu cuenta de Google y tocá <b>Crear un proyecto</b>. Nombre: <code>alerta-confluencia</code>. Google Analytics: desactivado.</li>'+
-    '<li>En el menú, <b>Compilación → Firestore Database → Crear base de datos</b>. Ubicación: <code>southamerica-east1 (São Paulo)</code>. Elegí <b>modo de producción</b>.</li>'+
+    '<li>En el menú de la izquierda, <b>Bases de datos y almacenamiento → Firestore → Crear base de datos</b>. Ubicación: <code>southamerica-east1 (São Paulo)</code>. Elegí <b>modo de producción</b>.</li>'+
     '<li>En Firestore, pestaña <b>Reglas</b>: borrá todo, pegá estas reglas y tocá <b>Publicar</b>.<pre class="rules" id="rulesTxt">'+esc(RULES)+'</pre><button class="btn ghost" data-copy="rules">Copiar reglas</button></li>'+
     '<li>Tocá el engranaje → <b>Configuración del proyecto</b> → en «Tus apps» tocá el ícono <b>&lt;/&gt;</b> (web), poné de nombre <code>Alerta Confluencia</code> y registrala (sin Hosting). Copiá de lo que aparece el <b>projectId</b> y la <b>apiKey</b> y pegalos acá abajo.</li></ol></details>';
   h+='<div style="margin-top:10px"><b>Paso 2 · Datos de Firebase y llaves de avisos</b><label class="f" for="fbPid">projectId</label><input type="text" id="fbPid" placeholder="alerta-confluencia-1a2b3" value="'+esc(G.push&&G.push.projectId||"")+'"><label class="f" for="fbKey">apiKey</label><input type="text" id="fbKey" placeholder="AIza…" value="'+esc(G.push&&G.push.apiKey||"")+'">'+

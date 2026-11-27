@@ -409,6 +409,7 @@ html[data-alerta="roj"] .alertbar,html[data-alerta="e"] .alertbar{font-size:1.02
 .isteps{margin:8px 0 12px;padding-left:22px}.isteps li{margin:8px 0;line-height:1.4}
 .ikey{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border:1px solid var(--line);border-radius:7px;background:var(--soft);font-weight:700;vertical-align:middle}
 .alsheet .panel{border-top:10px solid var(--r)}
+@media (prefers-reduced-motion: no-preference){.alsheet.pulse{animation:alflash 1s ease-in-out infinite alternate}@keyframes alflash{from{background:rgba(0,0,0,.55)}to{background:rgba(214,40,40,.75)}}.alsheet.pulse.evac{animation-duration:.5s}}
 .instcard.on{border-color:var(--ok,#1f8a4c);background:#f0f9f3}
 .instcard .bell{width:52px;height:52px;flex:none;border-radius:13px;background:var(--deep);color:#fff;display:flex;align-items:center;justify-content:center}
 .instcard.on .bell{background:#1f8a4c}
@@ -1899,6 +1900,9 @@ document.addEventListener("click",function(e){
   if(a("data-avisos")){avisosOn();return;}
   if(a("data-pushon")){pushOn();return;}
   if(a("data-pushoff")){pushOff();return;}
+  if(a("data-sndsheet")){soundSheet();return;}
+  if(a("data-sndtest")){alTest(a("data-sndtest"));return;}
+  if(a("data-sndstop")){alStop();return;}
   if(a("data-alertgo")){var ak=a("data-alertgo");closeSheets();alAck();if(LEVELS[ak]){S.emLevel=ak;save();}go("emergencia");return;}
   if(b.id==="closeInst"){closeSheets();return;}
   if(b.id==="alOk"){alAck();closeSheets();return;}
@@ -2032,35 +2036,71 @@ function alertApply(){var a=alertNow(),c=AL_COL[a.k],root=document.documentEleme
   swZone(a);
   if(a.k==="roj"||a.k==="e")alSheetOpen(a);
   alAttention(a);}
-/* Vibración y sonido cuando aparece o cambia una alerta */
-var alAud=null,alPend=null,alPendV=null;
+/* Vibración y sonido cuando aparece o cambia una alerta: cada nivel tiene su señal */
+var alAud=null,alOut=null,alPend=null,alPendV=null,alLoop=null,alLoopEnd=0;
+var AL_EMO={normal:"✅",met:"🔵",bla:"⚪",ver:"🟢",ama:"🟡",roj:"🔴",e:"⛔"};
+var AL_SIG={met:{v:[150,80,150]},bla:{v:[150,80,150]},ver:{v:[250,120,250,120,250]},
+  ama:{v:[400,150,400,150,400,150,400]},
+  roj:{v:[700,200,700,200,700,200,700,200,700],loop:12000,max:180000},
+  e:{v:[200,100,200,100,200,300,600,200,600,200,600,300,200,100,200,100,200],loop:10000,max:300000}};
 function alSig(a){return a.k+"|"+a.upd+"|"+a.where+"|"+(a.sim?1:0);}
 function alAttention(a){if(a.k==="normal")return;var sg=alSig(a),old="";try{old=localStorage.getItem("ac-alerta-sono")||"";}catch(err){}if(old===sg)return;
   try{localStorage.setItem("ac-alerta-sono",sg);}catch(err){}
   if(document.hidden&&window.Notification&&Notification.permission==="granted"&&"serviceWorker" in navigator&&!IN_CLAUDE){
-    navigator.serviceWorker.ready.then(function(reg){reg.showNotification((a.sim?"SIMULACRO · ":"")+AL_COL[a.k][2]+" en "+a.where,{body:a.msg||"Abrí Alerta Confluencia para ver qué hacer.",icon:"icono-192.png",tag:"alerta",renotify:true,vibrate:alVibPat(a.k),data:{url:"./#emergencia"}});}).catch(function(){});
+    navigator.serviceWorker.ready.then(function(reg){reg.showNotification(AL_EMO[a.k]+" "+(a.sim?"SIMULACRO · ":"")+AL_COL[a.k][2]+" en "+a.where,{body:a.msg||"Abrí Alerta Confluencia para ver qué hacer.",icon:"icono-192.png",tag:"alerta",renotify:true,vibrate:alVibPat(a.k),requireInteraction:AL_ORD.indexOf(a.k)>=4,data:{url:"./#emergencia"}});}).catch(function(){});
     alPend=a.k;alPendV=a.k;return;}
   alPend=a.k;alPendV=a.k;alRing();}
-function alVibPat(k){var l=AL_ORD.indexOf(k);return l>=5?[400,150,400,150,600]:l===4?[250,120,250]:[250];}
-function alTones(k){var l=AL_ORD.indexOf(k);return l>=5?[[880,.22],[660,.22],[880,.22],[660,.22],[880,.4]]:l===4?[[880,.16],[0,.1],[880,.16]]:[[740,.2]];}
-function alRing(){if(alPendV){try{if(!navigator.vibrate||navigator.vibrate(alVibPat(alPendV)))alPendV=null;}catch(err){alPendV=null;}}
+function alVibPat(k){return (AL_SIG[k]||AL_SIG.met).v;}
+function alCtx(){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+  if(!alAud){alAud=new C();var comp=alAud.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=8;alOut=alAud.createGain();alOut.gain.value=.9;alOut.connect(comp);comp.connect(alAud.destination);}
+  return alAud;}
+function alTone(t,f,d,type,vol){var o=alAud.createOscillator(),g=alAud.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.015);g.gain.setValueAtTime(vol,t+Math.max(.02,d-.04));g.gain.linearRampToValueAtTime(0,t+d);
+  o.connect(g);g.connect(alOut);o.start(t);o.stop(t+d+.02);}
+function alSweep(t,pts,type,vol){var o=alAud.createOscillator(),g=alAud.createGain(),f=alAud.createBiquadFilter(),end=pts[pts.length-1][0];
+  f.type="lowpass";f.frequency.value=3200;o.type=type;o.frequency.setValueAtTime(pts[0][1],t);
+  for(var i=1;i<pts.length;i++)o.frequency.linearRampToValueAtTime(pts[i][1],t+pts[i][0]);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.05);g.gain.setValueAtTime(vol,t+end-.1);g.gain.linearRampToValueAtTime(0,t+end);
+  o.connect(f);f.connect(g);g.connect(alOut);o.start(t);o.stop(t+end+.05);}
+/* met/blanca: dos notas suaves · verde: arpegio ascendente · amarilla: triple doble pitido ·
+   roja: sirena que sube y baja · evacuación: sirena rápida + dos tonos alternados (se repiten hasta tocar «Entendido») */
+function alSound(k){var t=alAud.currentTime+.05,i,p;
+  if(k==="met"||k==="bla"){alTone(t,660,.3,"sine",.5);alTone(t+.32,880,.55,"sine",.5);}
+  else if(k==="ver"){[523,659,784,1047].forEach(function(f,j){alTone(t+j*.2,f,j===3?.6:.2,"triangle",.55);});}
+  else if(k==="ama"){for(i=0;i<3;i++){alTone(t+i*.9,988,.16,"square",.3);alTone(t+i*.9+.24,988,.16,"square",.3);}}
+  else if(k==="roj"){p=[];for(i=0;i<=4;i++)p.push([i*1.4,i%2?1350:620]);alSweep(t,p,"sawtooth",.4);}
+  else if(k==="e"){p=[];var x=0;for(i=0;i<12;i++){p.push([x,620]);p.push([x+.3,1450]);x+=.33;}alSweep(t,p,"sawtooth",.42);
+    for(i=0;i<8;i++)alTone(t+4.1+i*.42,i%2?770:960,.4,"square",.32);}}
+function alRing(){var kv=alPendV;if(kv){try{if(!navigator.vibrate||navigator.vibrate(alVibPat(kv)))alPendV=null;}catch(err){alPendV=null;}}
   var k=alPend;if(!k)return;
-  try{var C=window.AudioContext||window.webkitAudioContext;if(!C){alPend=null;return;}
-    if(!alAud)alAud=new C();
-    var play=function(){if(alAud.state!=="running"||alPend!==k)return;alPend=null;var t=alAud.currentTime+.03;
-      alTones(k).forEach(function(p){if(p[0]){var o=alAud.createOscillator(),g=alAud.createGain();o.type="sine";o.frequency.value=p[0];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.02);g.gain.setValueAtTime(.3,t+p[1]-.04);g.gain.linearRampToValueAtTime(0,t+p[1]);o.connect(g);g.connect(alAud.destination);o.start(t);o.stop(t+p[1]+.02);}t+=p[1]+.05;});};
+  try{if(!alCtx()){alPend=null;return;}
+    var play=function(){if(alAud.state!=="running"||alPend!==k)return;alPend=null;alSound(k);alLoopStart(k);};
     if(alAud.state==="running")play();else alAud.resume().then(play).catch(function(){});
   }catch(err){}}
+function alLoopStart(k){var sg=AL_SIG[k];if(!sg||!sg.loop||alLoop)return;alLoopEnd=Date.now()+sg.max;
+  alLoop=setInterval(function(){if(Date.now()>alLoopEnd||document.hidden){alStop();return;}
+    try{if(navigator.vibrate)navigator.vibrate(alVibPat(k));}catch(err){}
+    if(alAud&&alAud.state==="running")alSound(k);},sg.loop);}
+function alStop(){if(alLoop){clearInterval(alLoop);alLoop=null;}alPend=null;alPendV=null;
+  try{if(navigator.vibrate)navigator.vibrate(0);}catch(err){}
+  if(alAud){try{alAud.close();}catch(err){}alAud=null;alOut=null;}}
+function alTest(k){alStop();try{if(navigator.vibrate)navigator.vibrate(alVibPat(k));}catch(err){}
+  if(!alCtx())return;var go=function(){alSound(k);};if(alAud.state==="running")go();else alAud.resume().then(go).catch(function(){});}
+function soundSheet(){$("instTitle").textContent="Sonidos de alerta";
+  var h='<p>Así suena y vibra la app cuando llega cada alerta. Subí el volumen para probar.</p><div style="display:grid;gap:8px">';
+  ["met","ver","ama","roj","e"].forEach(function(k){var c=AL_COL[k];h+='<button class="btn block" data-sndtest="'+k+'" style="background:'+c[0]+';color:'+c[1]+';border:1px solid rgba(0,0,0,.2);min-height:52px">'+AL_EMO[k]+' '+esc(c[2])+'</button>';});
+  h+='<button class="btn ghost block" data-sndstop="1">Detener</button></div><p class="small muted" style="margin-top:10px">Con la alerta roja y la orden de evacuación, la sirena se repite hasta que tocás «Entendido». Con la app cerrada suena el tono de notificaciones de tu celular. En iPhone no vibra y, si está en silencio, tampoco suena.</p>';
+  $("instBody").innerHTML=h;$("instSheet").classList.remove("hidden");}
 /* Sin un toque previo el celular no deja sonar ni vibrar: queda pendiente hasta el primer toque */
 document.addEventListener("pointerdown",function(){if(alPend||alPendV)alRing();},{passive:true,capture:true});
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&(alPend||alPendV))alRing();});
 function alAckKey(){var a=alertNow();return a.k+"|"+a.upd+"|"+a.where;}
-function alAck(){try{localStorage.setItem("ac-alerta-ok",alAckKey());}catch(err){}}
+function alAck(){alStop();try{localStorage.setItem("ac-alerta-ok",alAckKey());}catch(err){}}
 function alSheetOpen(a){var ok="";try{ok=localStorage.getItem("ac-alerta-ok")||"";}catch(err){}if(ok===alAckKey())return;
   var c=AL_COL[a.k],L=LEVELS[a.k],first=L?L.a[0].replace("{high}",S.high?lcArt(S.high):"la zona alta más cercana"):"";
   $("alPanel").style.borderTopColor=c[0];
   $("alPanel").innerHTML='<div class="eyebrow" style="color:'+(a.k==="e"?"#7a0f0f":"var(--r)")+'">'+esc(a.where)+'</div><h2 id="alTitle" style="margin:4px 0 8px">'+(a.sim?'Simulacro: ':'')+esc(c[2])+'</h2>'+(a.msg?'<p>'+esc(a.msg)+'</p>':'')+(first?'<p style="font-size:1.15rem"><b>'+esc(first)+'.</b></p>':'')+'<p class="small muted">Confirmalo con Defensa Civil por radio, TV o el 103.</p><button class="btn block" data-alertgo="'+a.k+'" style="min-height:56px;margin-top:10px">Ver qué hacer, paso a paso</button><button class="btn ghost block" id="alOk" style="margin-top:8px">Entendido</button>';
-  $("alSheet").classList.remove("hidden");
+  $("alSheet").classList.remove("hidden");$("alSheet").classList.add("pulse");$("alSheet").classList.toggle("evac",a.k==="e");
 }
 function swZone(a){if(IN_CLAUDE||!("caches" in window))return;var l=LOCMAP[S.loc],z=JSON.stringify({loc:slug(S.loc),reg:l?slug(l.region):"",last:a.k});if(z===zoneKey)return;zoneKey=z;
   caches.open("ac-meta").then(function(cc){return cc.put("./__zona",new Response(z,{headers:{"Content-Type":"application/json"}}));}).catch(function(){});}
@@ -2094,7 +2134,7 @@ function openInstall(){
   else if(isAndroid())h+='<p>En Android:</p><ol class="isteps"><li>Tocá el menú <span class="ikey">⋮</span> arriba a la derecha.</li><li>Elegí <b>«Instalar app»</b> o <b>«Agregar a la pantalla principal»</b>.</li><li>Confirmá con <b>«Instalar»</b> o <b>«Agregar»</b>.</li></ol>';
   else h+='<p>En la computadora, con Chrome o Edge, tocá el ícono de instalar <span class="ikey">⊕</span> a la derecha de la barra de direcciones. En otros navegadores, guardala en favoritos.</p>';
   h+='<p class="small muted" style="margin-top:10px">El ícono queda con el logo de la app. Cada vez que la abras, la app se pinta con el color de alerta vigente en tu zona'+(isIOS()?'':' y, si tu celular lo permite, aparece un punto sobre el ícono')+'.</p>';
-  $("instBody").innerHTML=h;$("instSheet").classList.remove("hidden");}
+  $("instTitle").textContent="Agregar a tu pantalla";$("instBody").innerHTML=h;$("instSheet").classList.remove("hidden");}
 function shareGlyph(){return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>';}
 function avisosOn(){if(!window.Notification){toast("Este celular no permite avisos.");return;}
   Notification.requestPermission().then(function(p){if(p==="granted"){toast("Aviso activado.");swPeriodic();alKey="";alertApply();}else toast("No se activó el aviso. Igual, al abrir la app ves el color de alerta.");render();});}
@@ -2158,9 +2198,9 @@ function avisosCardHTML(){
   if(!pushCan())return "";
   if(isIOS()&&!isStandalone())return "";
   var st=pushState(),zona=S.loc||"toda la zona";
-  if(st&&Notification.permission==="granted")return '<div class="instcard on">'+bellSVG()+'<div><b>Avisos activados</b><p class="small">Si hay una alerta para '+esc(zona)+', te avisamos con sonido y vibración aunque la app esté cerrada.</p><button class="btn ghost" data-pushoff="1">Desactivar avisos</button></div></div>';
+  if(st&&Notification.permission==="granted")return '<div class="instcard on">'+bellSVG()+'<div><b>Avisos activados</b><p class="small">Si hay una alerta para '+esc(zona)+', te avisamos con sonido y vibración aunque la app esté cerrada.</p><div class="row" style="gap:8px"><button class="btn ghost" data-sndsheet="1">Escuchar los sonidos</button><button class="btn ghost" data-pushoff="1">Desactivar avisos</button></div></div></div>';
   if(Notification.permission==="denied")return '<div class="instcard">'+bellSVG()+'<div><b>Avisos bloqueados</b><p class="small">Este celular tiene bloqueadas las notificaciones de la app. Para recibir alertas con la app cerrada, permitilas en los ajustes del navegador o del celular y volvé a esta pantalla.</p></div></div>';
-  return '<div class="instcard">'+bellSVG()+'<div><b>Recibí las alertas aunque la app esté cerrada</b><p class="small">Si hay una alerta para '+esc(zona)+', el celular suena y vibra. Solo te llegan avisos de alerta, nada más.</p><button class="btn block" data-pushon="1"'+(PUSH.busy?' disabled':'')+'>'+(PUSH.busy?'Activando…':'Activar avisos')+'</button></div></div>';}
+  return '<div class="instcard">'+bellSVG()+'<div><b>Recibí las alertas aunque la app esté cerrada</b><p class="small">Si hay una alerta para '+esc(zona)+', el celular suena y vibra. Solo te llegan avisos de alerta, nada más.</p><button class="btn block" data-pushon="1"'+(PUSH.busy?' disabled':'')+'>'+(PUSH.busy?'Activando…':'Activar avisos')+'</button><button class="btn ghost block" data-sndsheet="1" style="margin-top:8px">Escuchar los sonidos de alerta</button></div></div>';}
 
 window.AC_TEST={get S(){return S;},set S(v){S=v;},view:view,render:render,total:total,tasksFor:tasksFor,buildPDF:buildPDF,summaryText:summaryText,LOCS:LOCS,openVideo:openVideo,alertNow:alertNow,alertApply:alertApply,slug:slug,openInstall:openInstall,pushState:pushState,PUSH:PUSH,ALS:function(){return ALS;},vid:function(){return {busy:vidBusy,size:vidBlob?vidBlob.size:null};}};
 load();if(!importFromHash())route();else{render();if(view.want==="video")setTimeout(openVideo,300);}idbStart();simCheck();setInterval(simCheck,10000);pwaStart();alertApply();alertFetch();pushLoadCfg().then(function(c){if(c&&(view.name==="portada"||view.name==="inicio"))render();pushSync();});setInterval(alertFetch,5*60*1000);document.addEventListener("visibilitychange",function(){if(!document.hidden)alertFetch();});if(view.want==="instalar")setTimeout(openInstall,300);window.addEventListener("hashchange",function(){if(location.hash==="#simulacro-prueba")simCheck();});

@@ -6,6 +6,7 @@ export const NOM = {
   met: "Alerta meteorológica", bla: "Alerta blanca", ver: "Alerta verde",
   ama: "Alerta amarilla", roj: "Alerta roja", e: "Orden de evacuación",
 };
+export const EMO = { met: "🔵", bla: "⚪", ver: "🟢", ama: "🟡", roj: "🔴", e: "⛔" };
 const TEXTO = {
   met: "Mantenete informado. Tocá para ver qué hacer.",
   bla: "Mantenete informado. Tocá para ver qué hacer.",
@@ -49,9 +50,9 @@ export function planEnvio(prev, cur, REG, forzar = false, ahora = Date.now()) {
     const donde = b.src === "loc" ? nombreLoc : b.src === "reg" ? nombreReg : "Neuquén y Río Negro";
     const cambio = a.k !== b.k || a.msg !== b.msg || a.sim !== b.sim;
     if (b.k !== "normal" && (cambio || forzar)) {
-      out[clave] = { title: (b.sim ? "SIMULACRO · " : "") + NOM[b.k] + " en " + donde, body: b.msg || TEXTO[b.k], k: b.k, sim: b.sim, url: "./#emergencia" };
+      out[clave] = { title: EMO[b.k] + " " + (b.sim ? "SIMULACRO · " : "") + NOM[b.k] + " en " + donde, body: b.msg || TEXTO[b.k], k: b.k, sim: b.sim, url: "./#emergencia" };
     } else if (b.k === "normal" && a.k !== "normal" && !forzar) {
-      out[clave] = { title: "Terminó la alerta en " + (nombreLoc || "tu zona"), body: "Seguí atento a lo que informe Defensa Civil.", k: "normal", sim: a.sim, url: "./#inicio" };
+      out[clave] = { title: "✅ Terminó la alerta en " + (nombreLoc || "tu zona"), body: "Seguí atento a lo que informe Defensa Civil.", k: "normal", sim: a.sim, url: "./#inicio" };
     }
   };
   for (const [rn, rs, locs] of REG) for (const [ln, ls] of locs) decidir(ls, ln, rn, rs, ls);

@@ -54,7 +54,8 @@ async function pool(items, n, fn) {
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); }));
 }
-await pool(trabajos, 40, async ({ doc, s, aviso }) => {
+await pool(trabajos, 40, async (trabajo) => {
+  const { doc, s, aviso } = trabajo;
   try {
     await webpush.sendNotification(
       { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
@@ -63,9 +64,27 @@ await pool(trabajos, 40, async ({ doc, s, aviso }) => {
     );
     enviados++;
   } catch (e) {
-    if (e.statusCode === 404 || e.statusCode === 410) { await doc.ref.delete().catch(() => {}); borrados++; }
+    if (e.statusCode === 404 || e.statusCode === 410) { await doc.ref.delete().catch(() => {}); borrados++; trabajo.borrado = true; }
     else { fallas++; if (fallas <= 5) console.log("Falla", e.statusCode || "", String(e.body || e.message).slice(0, 200)); }
   }
 });
 anotar(`Celulares registrados: ${snap.size}. Avisos enviados: ${enviados}. Sin cambios para su zona: ${sinCambio}. Ya no existen (borrados): ${borrados}. Fallas: ${fallas}.`);
+
+// Alerta roja u orden de evacuación: un recordatorio 90 segundos después, para que nadie la pase por alto.
+const graves = trabajos.filter((t) => (t.aviso.k === "roj" || t.aviso.k === "e") && !t.borrado);
+if (graves.length) {
+  await new Promise((r) => setTimeout(r, Number(process.env.ESPERA_RECORDATORIO || 90000)));
+  let rec = 0;
+  await pool(graves, 40, async ({ s, aviso }) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        JSON.stringify({ ...aviso, title: "🔁 RECORDATORIO · " + aviso.title }),
+        { TTL: 3 * 3600, urgency: "high", topic: "alerta" },
+      );
+      rec++;
+    } catch { /* ya se contó en el primer envío */ }
+  });
+  anotar(`Recordatorios de alerta roja o evacuación enviados: ${rec}.`);
+}
 terminar(0);

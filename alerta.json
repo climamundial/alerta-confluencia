@@ -1,9 +1,9 @@
 {
   "_instrucciones": "Este archivo se edita desde el Panel de alertas (admin.html). Colores: normal, meteorologica, blanca, verde, amarilla, roja, evacuacion. \"\" = igual que el nivel de arriba. localidades manda sobre regiones, regiones manda sobre general.",
-  "actualizado": "27/11/2026 14:35",
+  "actualizado": "27/11/2026 16:13",
   "vence": "",
   "simulacro": false,
-  "general": "normal",
+  "general": "roja",
   "regiones": {
     "norte": "",
     "centro-y-agrio": "",

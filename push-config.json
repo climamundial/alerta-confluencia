@@ -2,5 +2,5 @@
   "_nota": "Configuración pública de los avisos de Alerta Confluencia. La llave privada NO va acá: está en los secretos de GitHub.",
   "projectId": "alerta-confluencia-a10c8",
   "apiKey": "AIzaSyAutM6Vhovop48oEQuSMTxh2GL_5p-hfK4",
-  "vapidPublic": "BAm1dOvwW1mP5vg3xdAdoddJuoIt37TYuaxldW8cuZUQBhyjBVYZCrbVzlsMQs5c1I0eXlioK87-6-U37eg6FQ8"
+  "vapidPublic": "BAbipyCrWVXs_bgE4sCagq9rJt5ODrbmEHrrymkyuWzDGLaWaPXGyFyxaib2qbX-_N52vC3GrOEyBAPpLYSAIvc"
 }

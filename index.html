@@ -673,7 +673,8 @@ function chainHTML(){
 function riosView(){
   var h='<div class="stagehead"><button class="x" data-nav="inicio" aria-label="Volver al inicio">←</button><div><div class="n">Ríos y embalses</div><h2>Del Limay al río Negro</h2><p>Cómo llega el agua a la Confluencia y al Alto Valle, y qué hacer en cada escenario.</p></div></div>';
   h+=liveHTML();
-  if(isCipo())h+='<h3 class="sec">Vías de evacuación de Cipolletti</h3>'+cipoHTML();
+  if(isCipo())h+='<h3 class="sec">Vías de evacuación de Cipolletti</h3>'+cipoHTML()+geoInfoHTML()+myPlacesHTML();
+  else if(S.loc){h+='<h3 class="sec">Mapa de evacuación de '+esc(S.loc)+'</h3>'+(geo()?geoInfoHTML():'<p class="small">Para tu localidad todavía no hay un mapa oficial de vías de evacuación publicado. Regla general: alejarse del agua hacia la zona alta, sin cruzar arroyos ni cañadones. Preguntá en Defensa Civil (103).</p><p class="small">'+esc(PROV_CENTERS[prov()])+'</p>')+myPlacesHTML();}
   h+='<h3 class="sec">El recorrido del agua</h3>'+chainHTML();
   h+='<h3 class="sec">Situación con fecha y fuente</h3><div class="snap">'+liveItems().map(function(s){return '<div class="sn"><span class="sd">'+esc(String(s.d||""))+' · '+esc(String(s.src||""))+'</span><p>'+esc(s.t)+'</p></div>';}).join("")+'</div>';
   h+='<p class="small muted" style="margin:8px 0 0">Según la AIC, que los embalses se hayan recuperado no implica por sí mismo un riesgo de crecida.</p>';
@@ -731,7 +732,7 @@ function tasksFor(n){
     {id:"p2",t:"Punto de encuentro cerca",q:"¿Dónde se encuentran si se separan cerca de casa?",help:"Un lugar alto y seguro, lejos de cañadones, bardas y costas.",type:"input",key:"meet1",ph:"Escribí un lugar o elegí uno",chips:["Plaza del barrio","Escuela del barrio","Casa de un vecino"]},
     {id:"p3",t:"Punto de encuentro lejos",q:"¿Y si no pueden volver al barrio?",help:"Un segundo lugar, fuera de la zona de riesgo.",type:"input",key:"meet2",ph:"Escribí un lugar o elegí uno",chips:["Casa de familiares","Centro de evacuación","Club o iglesia en zona alta"]},
     {id:"p4",t:"Contacto fuera de la zona",q:"¿A quién avisan que están bien?",help:"Un familiar o amigo en otra ciudad. Si fallan las llamadas, todos le mandan un mensaje a esa persona.",type:"contact"},
-    {id:"p8",t:"Por dónde salimos",q:"¿Por dónde salen de casa si hay que irse?",help:(S.loc==="Cipolletti"?"En Cipolletti las vías de escape del plan municipal van hacia el norte, hacia B° Ferri y Distrito Noroeste; desde Las Perlas, hacia la barda del sur. Escribí las calles que van a usar.":"Elijan un camino sin cruzar arroyos, cañadones ni badenes."),type:"input",key:"route",ph:"Ej.: por calle … hacia la ruta"}
+    {id:"p8",t:"Por dónde salimos",q:"¿Por dónde salen de casa si hay que irse?",help:(S.loc==="Cipolletti"?"En Cipolletti las vías de escape del plan municipal van hacia el norte, hacia B° Ferri y Distrito Noroeste; desde Las Perlas, hacia la barda del sur. Escribí las calles que van a usar.":(GEO[S.loc]&&GEO[S.loc].vias?GEO[S.loc].vias+" Escribí las calles que van a usar.":"Elijan un camino sin cruzar arroyos, cañadones ni badenes.")),type:"input",key:"route",ph:"Ej.: por calle … hacia la ruta"}
   ];
   if(S.loc==="Cipolletti")a.splice(a.length-1,0,{id:"p10",t:"Nuestra vía de escape",q:"¿Hacia dónde salimos si suena la alerta roja?",help:"Según el Plan Local para Emergencias de Cipolletti. Elegí tu barrio.",type:"cipo",yes:"Ya sabemos hacia dónde salir"});
   if(c.nino+c.bebe>0)a.push({id:"p5",t:"Quién busca a los chicos",q:"¿Quién busca a los chicos si hay alerta?",help:"Avisen a la escuela quién está autorizado.",type:"input",key:"school",ph:"Nombre de quién los busca",chips:["Mamá","Papá","Abuela/o","Vecino/a de confianza"]});
@@ -824,6 +825,106 @@ var CIPO_B=[
   {k:"no",n:"Ferri o Distrito Noroeste",r:"baja",w:"Estás en la zona de destino de las vías de escape. Tu casa puede ser refugio para familiares que viven cerca del río."}
 ];
 var CIPO_T=[["Rotura de El Chocón","unas 10 a 11 horas"],["Rotura de Arroyito","unas 12 horas"],["Rotura de El Chañar","unas 13 horas"],["Rotura de Piedra del Águila","unas 22 horas"],["Rotura de Alicurá","unas 23 horas"],["Rotura de Portezuelo Grande en una crecida","unas 40 horas"],["Rotura de Loma de la Lata","unos 6 días"]];
+/* ---------- Referencias reales por localidad (fuentes oficiales y prensa, nov. 2026) ----------
+   r: ríos y lado de la ciudad donde están (N,S,E,O) · hi: lado de la zona alta · road: ruta principal y orientación */
+var SRC={
+  aicEv:["Diario LM Neuquén · Sistema de Emergencias Hídricas (AIC)","https://www.lmneuquen.com/hay-planes-contingencia-pero-aun-falta-educacion-una-emergencia-hidrica-n184126"],
+  aic22:["Diario Río Negro · Informe AIC: 22 barrios en zona inundable","https://www.rionegro.com.ar/neuquen-tiene-22-barrios-en-zona-inundable-XORN_1216968/"],
+  conf23:["Diario Río Negro · Defensas en la costa del río Neuquén","https://www.rionegro.com.ar/?p=3025241"],
+  plo:["Revista Geográfica Uncoma · Riberas del Limay en Neuquén y Plottier","https://revele.uncoma.edu.ar/index.php/geografia/article/download/3248/60162?inline=1"],
+  plo2:["LM Neuquén · Autoevacuados en Plottier (Isla 119)","https://www.lmneuquen.com/plottier-al-menos-unas-nueve-familias-se-autoevacuaron-la-crecida-del-limay-n721447"],
+  sen:["Defensa Civil · Zonas vulnerables del Limay","https://radiogregorioalvarez.blogspot.com/2012/07/desde-hoy-crecera-el-caudal-del-limay.html"],
+  cen:["Diario Río Negro · Crecida del río Neuquén en Centenario","https://www.rionegro.com.ar/?p=3020234"],
+  cen2:["Diario Río Negro · Evacuación en Centenario y Vista Alegre","https://www.rionegro.com.ar/?p=2990306"],
+  cen3:["Diario Neuquino · Monitoreo costero en Centenario (2026)","https://diarioneuquino.com.ar/crecida-del-rio-neuquen-monitorean-zonas-costeras-de-centenario-y-vista-alegre-y-hay-familias-autoevacuadas/"],
+  va:["Diario Río Negro · Vecinos del río Neuquén y Costa de Reyes","https://www.rionegro.com.ar/?p=843864"],
+  spc:["Diario Río Negro · Crecida en San Patricio del Chañar","https://www.rionegro.com.ar/?p=2996667"],
+  cs:["Diario Río Negro · Arroyón y lago Pellegrini (AIC)","https://www.rionegro.com.ar/?p=35397"],
+  cs2:["Diario Río Negro · Zonas afectadas por la crecida 2023","https://www.rionegro.com.ar/?p=2995973"],
+  cip:["NoticiasNQN · Crecida 2023 en Cipolletti","https://www.noticiasnqn.com.ar/noticias/2023/06/29/278805-crecida-de-los-rios-neuqun-y-negro-hay-35-autoevacuados-en-cipolletti"],
+  all:["Gobierno de Río Negro · Defensa de costa en Isla 19, Guerrico (Allen)","https://rionegro.gov.ar/articulo/58337/extienden-defensa-de-costa-en-allen-para-proteger-el-parque-bubalco"],
+  roc:["Historia de General Roca (refundación tras la crecida de 1899)","https://en.wikipedia.org/wiki/General_Roca,_R%C3%ADo_Negro"],
+  aicH:["AIC · El control de las crecidas (2020)","https://www.aic.gob.ar/sitio/archivos/202007/el%20control%20de%20las%20crecidas%202020.pdf"],
+  rds:["El Monterizo · Operativo provincial El Niño (nov. 2026)","https://elmonterizo.com/una-adulta-mayor-y-una-familia-con-cinco-chicos-en-la-mira-el-operativo-que-activa-neuquen-antes-de-que-llegue-el-agua"],
+  sb:["Diario Río Negro · Evacuados en Sauzal Bonito (2023)","https://www.rionegro.com.ar/?p=2992307"],
+  prov7:["NoticiasNQN · Siete centros de evacuación y acopio (nov. 2026)","https://www.noticiasnqn.com.ar/noticias/2026/11/04/359391-neuquen-prepara-siete-centros-de-evacuacion-y-acopio-ante-posibles-contingencias-climaticas"]
+};
+var VALLE_RN={r:[["Río Negro","S"]],hi:"N",hiN:"Barda norte",road:["Ruta 22","EO"]};
+var GEO={
+  "Neuquén capital":{r:[["Río Limay","S"],["Río Neuquén","E"]],hi:"N",hiN:"Bardas del norte",road:["Ruta 22","EO"],
+    vias:"Las calles que cruzan la Ruta 22 de sur a norte hacia la barda son vías de evacuación señalizadas con carteles azules: Av. Argentina, Bejarano, Gatica, Ignacio Rivas, Leguizamón y Linares.",
+    zonas:["Costa del Limay: Valentina Sur, Mirabal, Municipales, Lomas del Limay y Los Álamos (afectados con 1.900 m³/s según la AIC)","Costa del río Neuquén cerca de la Confluencia: Rincón de Emilio, Rincón del Río y Rincón Club"],src:["aicEv","aic22","conf23"]},
+  "Plottier":{r:[["Río Limay","S"]],hi:"N",hiN:"Bardas del norte",road:["Ruta 22","EO"],
+    vias:"Alejarse del Limay hacia el norte, cruzando la Ruta 22 hacia la barda. Desde las islas, salir apenas lo indique Defensa Civil: los accesos se cortan primero.",
+    zonas:["Verde Limay y La Herradura (evacuados en 2020)","Limay Azul y China Muerta","Isla 119, en la margen sur (entrada El Mangrullo desde la Ruta 22)"],src:["plo","plo2"]},
+  "Senillosa":{r:[["Río Limay","S"]],hi:"N",hiN:"Bardas del norte",road:["Ruta 22","EO"],
+    vias:"Alejarse del Limay hacia el norte, del otro lado de la Ruta 22.",zonas:["Islas y chacras sobre el Limay sin defensas"],src:["sen"]},
+  "Centenario":{r:[["Río Neuquén","E"]],hi:"O",hiN:"Bardas del oeste",road:["Ruta 7","NS"],
+    vias:"Alejarse del río Neuquén hacia el oeste, del otro lado de la Ruta 7, hacia la barda. En 2023 los evacuados se alojaron en el polideportivo municipal.",
+    zonas:["Villa Obrera e Isla El Porvenir (hasta 1,5 m de agua en 2023)","Calle 7 y la zona debajo del puente Centenario–Cinco Saltos","Unas 600 personas viven en la zona costera (Defensa Civil, 2026)"],src:["cen","cen2","cen3"]},
+  "Vista Alegre":{r:[["Río Neuquén","E"]],hi:"O",hiN:"Bardas del oeste",road:["Ruta 7","NS"],
+    vias:"Alejarse del río Neuquén hacia el oeste, hacia la Ruta 7 y la barda.",zonas:["Costa de Reyes (viviendas sobre el cauce del río)","Vista Alegre Norte y la zona del dique Ballester"],src:["va","cen2"]},
+  "San Patricio del Chañar":{r:[["Río Neuquén","E"]],hi:"O",hiN:"Bardas del oeste",road:["Ruta 7","NS"],
+    vias:"Alejarse del río Neuquén hacia el oeste, hacia la Ruta 7 y la barda.",zonas:["Zona baja junto al río Neuquén (casas alcanzadas por el agua en 2023)"],src:["spc"]},
+  "Cinco Saltos":{r:[["Río Neuquén","O"]],hi:"E",hiN:"Zona alta lejos del río",road:["Ruta 151","NS"],
+    vias:"Alejarse del río Neuquén hacia el este, del otro lado de la Ruta 151.",zonas:["Familias junto al arroyón que lleva agua al lago Pellegrini","Costa del río Neuquén (afectada en la crecida de 2023)"],src:["cs","cs2"]},
+  "Campo Grande · Villa Manzano":{r:[["Río Neuquén","O"]],hi:"E",hiN:"Zona alta lejos del río",road:["Ruta 151","NS"],
+    vias:"Alejarse del río Neuquén hacia el este, del otro lado de la Ruta 151.",zonas:["Costa del río Neuquén y canales de riego"],src:["cs2"]},
+  "Contralmirante Cordero · Barda del Medio":{r:[["Río Neuquén","O"]],hi:"E",hiN:"Barda, lejos del río",road:["Ruta 151","NS"],
+    vias:"Alejarse del río Neuquén hacia el este, hacia la barda.",zonas:["Barda del Medio, sobre la margen del río Neuquén (afectada en 2023)","Casas del bajo arroyón, a ambos lados de la Ruta 70"],src:["cs","cs2"]},
+  "Cipolletti":{r:[["Río Neuquén","O"],["Río Negro","S"]],hi:"N",hiN:"Zona norte: B° Ferri y Distrito Noroeste",road:["Ruta 22","EO"],
+    vias:"Las vías de escape del plan municipal van hacia el norte; desde Las Perlas, hacia la barda del sur. Según la AIC, el área no inundable de Cipolletti está en la zona norte.",
+    zonas:["Costa Norte, Costa Sur, Labraña e Isla Jordán (inundados en 2023)","Los CPC de Costa Norte, Labraña y Costa Sur funcionaron como puntos de atención en 2023"],src:["aicEv","cip"]},
+  "Fernández Oro":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22 y la barda.",zonas:["Chacras e islas de la costa del río Negro"],src:["cs2"]},
+  "Allen":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22 y la barda.",zonas:["Islas del río Negro: Isla 16 e Isla 19 (Guerrico)","Zanjón aluvional: agua que baja de la barda con tormentas"],src:["all"]},
+  "General Roca":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22 y la barda.",zonas:["Costa e islas del río Negro, al sur de la ciudad","La ciudad se refundó en 1899 unos 5 km al noroeste, en tierras más altas, después de una crecida del río Negro"],src:["roc"]},
+  "Cervantes":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22.",zonas:["Chacras de la costa del río Negro"],src:[]},
+  "Mainqué":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22.",zonas:["Chacras de la costa del río Negro"],src:[]},
+  "Ingeniero Huergo":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22.",zonas:["Chacras de la costa del río Negro"],src:[]},
+  "General Enrique Godoy":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22.",zonas:["Chacras de la costa del río Negro"],src:[]},
+  "Villa Regina":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22 y la barda.",zonas:["Costa del río Negro: en la crecida de 1945 el agua avanzó unos 1.550 metros sobre la costa"],src:["aicH"]},
+  "Chichinales":{r:VALLE_RN.r,hi:"N",hiN:"Barda norte",road:VALLE_RN.road,vias:"Alejarse del río Negro hacia el norte, hacia la Ruta 22.",zonas:["Costa del río Negro (zona afectada en la crecida de 1945)"],src:["aicH"]},
+  "Rincón de los Sauces":{vias:"Alejarse de la costa del río Colorado. La Ruta Provincial 8 puede cortarse y dejar aislada la localidad: tené reservas para más días.",zonas:["Sectores junto al río Colorado que ya se inundaron (la provincia lo considera el punto más crítico)","En 2023 el agua llegó hasta el borde de la Ruta 6"],src:["rds","cs2"]},
+  "Catriel":{vias:"Alejarse de la costa del río Colorado hacia la zona alta.",zonas:["Familias de la ribera del río Colorado (evacuadas en 2023)"],src:["cs2"]},
+  "Sauzal Bonito":{vias:"Salir hacia la zona alta apenas lo indique Defensa Civil: en 2008 la crecida cubrió el pueblo y se evacuó a toda la población sin víctimas.",zonas:["Todo el pueblo está en la planicie del río Neuquén"],src:["aicEv","sb"]}
+};
+var PROV_CENTERS={NQN:"La provincia prepara siete centros de evacuación y acopio, con lugar para mascotas. Los habilita Defensa Civil según la emergencia: preguntá al 103 cuál es el tuyo.",RN:"Los centros de evacuación los habilita Protección Civil de cada municipio según la emergencia: preguntá al 103 cuál es el tuyo."};
+function geo(){return GEO[S.loc]||null;}
+function provName(){return prov()==="RN"?"Río Negro":"Neuquén";}
+function mapLink(q){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent((q?q+", ":"")+(S.loc||"")+", "+provName()+", Argentina");}
+function geoSVG(g){
+  var W=320,H=230,cx=W/2,cy=H/2,h='<svg class="escsvg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Mapa orientativo de '+esc(S.loc)+': ríos, ruta y zona alta">';
+  h+='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="none"/>';
+  var hiR={N:[20,10,W-40,34],S:[20,H-44,W-40,34],E:[W-54,20,44,H-40],O:[10,20,44,H-40]}[g.hi];
+  if(hiR)h+='<rect x="'+hiR[0]+'" y="'+hiR[1]+'" width="'+hiR[2]+'" height="'+hiR[3]+'" rx="8" fill="#2fae4e" fill-opacity=".18" stroke="#2fae4e"/>';
+  (g.r||[]).forEach(function(r){var s=r[1],d,lx,ly,an="middle";
+    if(s==="S"){d="M0 "+(H-22)+" C80 "+(H-34)+" 160 "+(H-8)+" "+W+" "+(H-24);lx=W*0.42;ly=H-36;}
+    else if(s==="N"){d="M0 22 C80 34 160 8 "+W+" 22";lx=60;ly=44;}
+    else if(s==="E"){d="M"+(W-22)+" 0 C"+(W-34)+" 80 "+(W-8)+" 150 "+(W-24)+" "+H;lx=W-30;ly=g.hi==="N"?cy-30:40;an="end";}
+    else {d="M22 0 C34 80 8 150 24 "+H;lx=30;ly=g.hi==="N"?cy-30:40;an="start";}
+    h+='<path d="'+d+'" stroke="#3a8fb7" stroke-width="12" fill="none" stroke-linecap="round" opacity=".85"/><text x="'+lx+'" y="'+ly+'" font-size="11" font-weight="700" fill="#2a7aa0" text-anchor="'+an+'">'+esc(r[0])+'</text>';});
+  if(g.road){if(g.road[1]==="EO")h+='<line x1="0" y1="'+(cy+28)+'" x2="'+W+'" y2="'+(cy+28)+'" stroke="#8a969c" stroke-width="5" stroke-dasharray="14 6"/><text x="'+(g.hi==="O"?W-12:12)+'" y="'+(cy+22)+'" font-size="10" fill="currentColor" text-anchor="'+(g.hi==="O"?"end":"start")+'">'+esc(g.road[0])+'</text>';
+    else h+='<line x1="'+(cx+(g.hi==="O"?-44:44))+'" y1="0" x2="'+(cx+(g.hi==="O"?-44:44))+'" y2="'+H+'" stroke="#8a969c" stroke-width="5" stroke-dasharray="14 6"/><text x="'+(cx+(g.hi==="O"?-50:50))+'" y="'+(H-50)+'" font-size="10" fill="currentColor" text-anchor="'+(g.hi==="O"?"end":"start")+'">'+esc(g.road[0])+'</text>';}
+  h+='<rect x="'+(cx-52)+'" y="'+(cy-16)+'" width="104" height="32" rx="8" fill="#d62828" fill-opacity=".12" stroke="#d62828"/><text x="'+cx+'" y="'+(cy+4)+'" font-size="11" font-weight="700" fill="currentColor" text-anchor="middle">'+esc(S.loc.length>16?S.loc.slice(0,15)+"…":S.loc)+'</text>';
+  var ar={N:[cx,cy-16,cx,52],S:[cx,cy+16,cx,H-50],E:[cx+52,cy,W-60,cy],O:[cx-52,cy,60,cy]}[g.hi];
+  if(ar)h+='<defs><marker id="gar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e2711c"/></marker></defs><line x1="'+ar[0]+'" y1="'+ar[1]+'" x2="'+ar[2]+'" y2="'+ar[3]+'" stroke="#e2711c" stroke-width="4" marker-end="url(#gar)"/>';
+  if(hiR){var tx2=hiR[0]+hiR[2]/2,ty2=hiR[1]+(g.hi==="N"||g.hi==="S"?hiR[3]/2+4:hiR[3]/2);
+    if(g.hi==="E"||g.hi==="O")h+='<text x="'+tx2+'" y="'+(ty2-6)+'" font-size="10" font-weight="700" fill="#1f7a43" text-anchor="middle">ZONA</text><text x="'+tx2+'" y="'+(ty2+7)+'" font-size="10" font-weight="700" fill="#1f7a43" text-anchor="middle">ALTA</text>';
+    else h+='<text x="'+tx2+'" y="'+ty2+'" font-size="11" font-weight="700" fill="#1f7a43" text-anchor="middle">'+esc(g.hiN)+'</text>';}
+  h+='<g transform="translate('+(g.hi==="O"?W-26:24)+','+(g.hi==="N"?cy-22:62)+')"><circle r="12" fill="#fff" stroke="#8a969c"/><path d="M0 -9 L4 3 L0 1 L-4 3 Z" fill="#0f3a4a"/><text y="-15" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor">N</text></g>';
+  return h+'</svg><p class="small muted" style="margin:0">Mapa orientativo con el norte arriba, no está a escala.</p>';}
+function geoInfoHTML(){var g=geo();if(!g)return "";var h='';
+  if(g.r&&!isCipo())h+=geoSVG(g);
+  if(g.vias)h+='<div class="bres" style="border-left-color:#2fae4e"><b>Hacia dónde salir.</b> '+esc(g.vias)+'</div>';
+  if(g.zonas&&g.zonas.length)h+='<p style="margin:10px 0 4px"><b>Zonas que requieren más atención</b></p><ul class="small" style="margin:0;padding-left:18px">'+g.zonas.map(function(z){return '<li>'+esc(z)+'</li>';}).join("")+'</ul>';
+  h+='<p class="small" style="margin-top:10px">'+esc(PROV_CENTERS[prov()])+'</p>';
+  if(g.src&&g.src.length)h+='<p class="small muted">Fuentes: '+g.src.map(function(k){return '<a href="'+SRC[k][1]+'" target="_blank" rel="noopener">'+esc(SRC[k][0])+'</a>';}).join(" · ")+'</p>';
+  return h;}
+function myPlacesHTML(){var P=[["Zona alta",S.high],["Punto de encuentro cerca",S.meet1],["Punto de encuentro lejos",S.meet2],["Centro de evacuación",S.shelter]].filter(function(p){return (p[1]||"").trim();});
+  var h='<div class="stlinks" style="margin-top:8px"><a class="btn ghost" style="text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px" href="'+mapLink("")+'" target="_blank" rel="noopener">Ver '+esc(S.loc||"mi localidad")+' en el mapa ↗</a>';
+  P.forEach(function(p){h+='<a class="btn ghost" style="text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px" href="'+mapLink(p[1].trim())+'" target="_blank" rel="noopener">'+esc(p[0])+' ↗</a>';});
+  return h+'</div><p class="small muted">Se abre Google Maps con la dirección que cargaste. Revisá que marque el lugar correcto.</p>';}
+
 function isCipo(){return S.loc==="Cipolletti";}
 function escapeSVG(){
   return '<svg class="escsvg" viewBox="0 0 360 250" role="img" aria-label="Esquema: desde los barrios cercanos al río, las vías de escape de Cipolletti van hacia el norte; desde Las Perlas, hacia la barda del sur">'+
@@ -1029,7 +1130,7 @@ function renderPortada(){
     '<p>Lo que tu familia tiene que saber, adaptado a tu localidad:</p><div class="stlinks">'+
     (st?'<button data-portgo="1">Cómo crece el agua en tu zona</button>':'')+
     '<button data-nav="rios">Ríos y caudales de hoy</button><button data-portgo="rios-alertas">Colores de alerta</button><button data-portgo="rios-cadena">Cómo llega el aviso</button>'+
-    (isCipo()?'<button data-nav="rios">Vías de evacuación de Cipolletti</button>':'')+
+    (S.loc?'<button data-nav="rios">Mapa de evacuación de '+esc(S.loc)+'</button>':'')+
     '<button data-nav="emergencia">Qué hacer si hay alerta</button></div>'+
     '<p class="small muted">Fuentes: AIC, ORSEP, SMN, Defensa Civil de Neuquén y Protección Civil de Río Negro.</p></div></details>';
   // Paso 3
@@ -1275,7 +1376,7 @@ function summaryText(){
 /* PDF */
 /* ---------- Generador de PDF propio (sin librerías externas) ---------- */
 var HW_R=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 350, 556, 350, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350, 350, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 350, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500],HW_B=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 350, 556, 350, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350, 350, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 350, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556];
-var WINMAP={0x2014:0x97,0x2013:0x96,0x2022:0x95,0x2026:0x85,0x201C:0x93,0x201D:0x94,0x2018:0x91,0x2019:0x92,0x20AC:0x80};
+var WINMAP={0x203A:0x9B,0x2039:0x8B,0x2014:0x97,0x2013:0x96,0x2022:0x95,0x2026:0x85,0x201C:0x93,0x201D:0x94,0x2018:0x91,0x2019:0x92,0x20AC:0x80};
 function pdfEnc(str){var out=[];str=String(str).replace(/→/g,"->").replace(/←/g,"<-").replace(/[✓✔]/g,"v").replace(/[  ]/g," ");
   for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);if(c<32){continue;}if(c<256){out.push(c);}else if(WINMAP[c]){out.push(WINMAP[c]);}else if(c>=0xD800&&c<=0xDBFF){i++;}else out.push(63);}return out;}
 function MiniPDF(){
@@ -1295,6 +1396,14 @@ function MiniPDF(){
     text:function(t,x,y,o){var lines=Array.isArray(t)?t:[t],lh=size*1.15;lines.forEach(function(l,i){var px=x*K;if(o&&o.align==="right")px-=widthPt(l,bold);else if(o&&o.align==="center")px-=widthPt(l,bold)/2;
       var py=PH-y*K-i*lh;pages[cur].push("BT /"+(bold?"F2":"F1")+" "+n(size)+" Tf "+tc+" rg "+n(px)+" "+n(py)+" Td ("+esc(pdfEnc(l))+") Tj ET");});},
     rect:function(x,y,w,h,st){pages[cur].push((st==="F"?fc+" rg ":dc+" RG "+n(lw)+" w ")+n(x*K)+" "+n(PH-(y+h)*K)+" "+n(w*K)+" "+n(h*K)+" re "+(st==="F"?"f":st==="FD"?"B":"S"));},
+    roundedRect:function(x,y,w,h,r,st,fill){var X=x*K,Y=PH-(y+h)*K,Wd=w*K,Hh=h*K,R=Math.min(r*K,Wd/2,Hh/2),c=R*0.5523;
+      var p=n(X+R)+" "+n(Y)+" m "+n(X+Wd-R)+" "+n(Y)+" l "+n(X+Wd-R+c)+" "+n(Y)+" "+n(X+Wd)+" "+n(Y+R-c)+" "+n(X+Wd)+" "+n(Y+R)+" c "+n(X+Wd)+" "+n(Y+Hh-R)+" l "+n(X+Wd)+" "+n(Y+Hh-R+c)+" "+n(X+Wd-R+c)+" "+n(Y+Hh)+" "+n(X+Wd-R)+" "+n(Y+Hh)+" c "+n(X+R)+" "+n(Y+Hh)+" l "+n(X+R-c)+" "+n(Y+Hh)+" "+n(X)+" "+n(Y+Hh-R+c)+" "+n(X)+" "+n(Y+Hh-R)+" c "+n(X)+" "+n(Y+R)+" l "+n(X)+" "+n(Y+R-c)+" "+n(X+R-c)+" "+n(Y)+" "+n(X+R)+" "+n(Y)+" c h";
+      var f=fill?rgb(fill):fc;pages[cur].push((st==="S"?"":f+" rg ")+(st==="F"?"":dc+" RG "+n(lw)+" w ")+p+(st==="F"?" f":st==="FD"?" B":" S"));},
+    circle:function(x,y,r,st){var X=x*K,Y=PH-y*K,R=r*K,c=R*0.5523;var p=n(X+R)+" "+n(Y)+" m "+n(X+R)+" "+n(Y+c)+" "+n(X+c)+" "+n(Y+R)+" "+n(X)+" "+n(Y+R)+" c "+n(X-c)+" "+n(Y+R)+" "+n(X-R)+" "+n(Y+c)+" "+n(X-R)+" "+n(Y)+" c "+n(X-R)+" "+n(Y-c)+" "+n(X-c)+" "+n(Y-R)+" "+n(X)+" "+n(Y-R)+" c "+n(X+c)+" "+n(Y-R)+" "+n(X+R)+" "+n(Y-c)+" "+n(X+R)+" "+n(Y)+" c h";
+      pages[cur].push((st==="S"?"":fc+" rg ")+(st==="F"?"":dc+" RG "+n(lw)+" w ")+p+(st==="F"?" f":st==="FD"?" B":" S"));},
+    poly:function(pts,st){var p=pts.map(function(q,i){return n(q[0]*K)+" "+n(PH-q[1]*K)+(i?" l":" m");}).join(" ")+" h";pages[cur].push((st==="S"?"":fc+" rg ")+(st==="F"?"":dc+" RG "+n(lw)+" w ")+p+(st==="F"?" f":st==="FD"?" B":" S"));},
+    bezier:function(x1,y1,cx1,cy1,cx2,cy2,x2,y2){pages[cur].push(dc+" RG "+n(lw)+" w 1 J "+n(x1*K)+" "+n(PH-y1*K)+" m "+n(cx1*K)+" "+n(PH-cy1*K)+" "+n(cx2*K)+" "+n(PH-cy2*K)+" "+n(x2*K)+" "+n(PH-y2*K)+" c S 0 J");},
+    setLineDash:function(a){pages[cur].push(a&&a.length?"["+a.map(function(v){return n(v*K);}).join(" ")+"] 0 d":"[] 0 d");},
     line:function(x1,y1,x2,y2){pages[cur].push(dc+" RG "+n(lw)+" w "+n(x1*K)+" "+n(PH-y1*K)+" m "+n(x2*K)+" "+n(PH-y2*K)+" l S");},
     output:function(){var objs=[],np=pages.length;
       objs[1]="<< /Type /Catalog /Pages 2 0 R >>";
@@ -1358,47 +1467,185 @@ function planPrintHTML(){
 function renderPrint(){
   return '<div class="stagehead"><button class="x" data-nav="inicio" aria-label="Volver">←</button><div><div class="n">Mi plan</div><h2>Para imprimir o guardar</h2><p>'+(IN_CLAUDE?'Sacale captura de pantalla para tenerlo sin internet, o mandalo por WhatsApp desde Compartir.':'Tocá «Imprimir o guardar como PDF». En el celular también podés usar el menú ⋮ → Compartir → Imprimir.')+'</p></div></div>'+
   (IN_CLAUDE?'':'<div class="row" style="gap:8px;margin:8px 0 12px"><button class="btn" data-printnow="1" style="flex:1">Imprimir o guardar como PDF</button></div>')+'<div class="pplan">'+planPrintHTML()+'</div>';}
+function qrMatrix(text){try{if(!window.QRCode)return null;var d=document.createElement("div");var q=new QRCode(d,{text:text,width:64,height:64,correctLevel:QRCode.CorrectLevel.M});var m=q._oQRCode;if(!m||!m.getModuleCount)return null;var n=m.getModuleCount(),M=[];for(var r=0;r<n;r++){var row=[];for(var c=0;c<n;c++)row.push(m.isDark(r,c));M.push(row);}return M;}catch(e){return null;}}
 function buildPDF(){
-  var doc=MiniPDF(),W=210,M=16,y=0;
-  var ink=[21,34,42],muted=[86,102,110],deep=[15,58,74],acc=[226,87,28],ok=[44,122,75],red=[198,47,47];
-  function col(c){doc.setTextColor(c[0],c[1],c[2]);}
-  function need(hh){if(y+hh>282){doc.addPage();y=18;}}
-  function txt(s,size,bold,c,indent){doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);col(c||ink);var lines=doc.splitTextToSize(String(s),W-2*M-(indent||0));need(lines.length*size*0.42+1);doc.text(lines,M+(indent||0),y);y+=lines.length*size*0.42+1.2;}
-  function head(s){y+=3;need(12);doc.setFillColor(acc[0],acc[1],acc[2]);doc.rect(M,y-4.2,3,5.5,"F");txt(s,13,true,deep,5);y+=0.5;}
-  function box(done,label,sub){need(8);doc.setDrawColor(150);doc.setLineWidth(0.4);doc.rect(M+2,y-3.4,4,4);if(done){doc.setDrawColor(ok[0],ok[1],ok[2]);doc.setLineWidth(0.8);doc.line(M+2.7,y-1.5,M+3.8,y-0.3);doc.line(M+3.8,y-0.3,M+5.6,y-3);}
-    doc.setFont("helvetica","normal");doc.setFontSize(10);col(done?muted:ink);var l=doc.splitTextToSize(label+(sub?"  ("+sub+")":""),W-2*M-10);doc.text(l,M+9,y);y+=l.length*4.3+1.2;}
-  // encabezado
-  doc.setFillColor(deep[0],deep[1],deep[2]);doc.rect(0,0,W,30,"F");
-  doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text("Plan familiar de evacuación",M,13);
-  doc.setFont("helvetica","normal");doc.setFontSize(10.5);doc.text((S.loc||"Neuquén y Alto Valle")+" · El Niño 2026-27 · "+new Date().toLocaleDateString("es-AR"),M,20);
-  var t=total(),pct=t[1]?Math.round(t[0]*100/t[1]):0;doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text(pct+"%",W-M,15,{align:"right"});doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("preparados",W-M,21,{align:"right"});
-  y=40;
-  head("Nuestra familia");
-  if(!S.members.length)txt("(sin completar)",10,false,muted);
-  S.members.forEach(function(m){txt("•  "+(m.name||TYPES[m.type])+" — "+TYPES[m.type]+((m.needs||[]).length?" — "+m.needs.map(function(x){return NEEDS[x];}).join(", "):""),10.5,false,ink,2);});
-  if(S.pets)txt("•  Mascotas: "+S.pets,10.5,false,ink,2);
-  head("Dónde nos encontramos y a quién avisamos");
-  [["Encuentro cerca de casa",S.meet1],["Encuentro fuera del barrio",S.meet2],["Centro de evacuación",S.shelter],["Por dónde salimos",S.route],["Contacto fuera de la zona",(S.ocName||"")+(S.ocPhone?"  ·  "+S.ocPhone:"")],["Quién busca a los chicos",S.school]].forEach(function(r){if(r[0]==="Quién busca a los chicos"&&!r[1])return;txt(r[0]+":",9,true,muted,2);y-=0.6;txt((r[1]||"").trim()||"(completar)",11,false,(r[1]||"").trim()?ink:acc,2);});
-  var bs=myBasins();
-  if(bs.length){head("Cómo crece el agua en nuestra zona");bs.forEach(function(b){txt(b.name+" — "+b.speedTxt,11,true,red,2);b.todo.forEach(function(x){txt("•  "+x,10,false,ink,4);});y+=1;});}
-  var hz=myHaz();
-  if(hz.length){head("Otras amenazas de nuestra zona");hz.forEach(function(k){var z=HAZ[k];txt(z.t,10.5,true,ink,2);txt(z.a,9.5,false,muted,4);});}
-  var rv=myRiv();
-  if(rv.length){head("Caudales de referencia del río (AIC)");rv.forEach(function(r){var R=RIV[r];txt(R.n+": línea de ribera "+R.t[0]+" m³/s"+(R.t[1]?" · evacuación de crecidas "+R.t[1]+" m³/s · riesgo de inundación "+R.t[2]+" m³/s":""),10,false,ink,2);});}
-  var XLp=expLevel();
-  if(XLp){head("Nuestra casa y el río");txt(XLp.t+". "+XLp.d,10.5,false,ink,2);txt("Zona alta más cercana: "+((S.high||"").trim()||"(completar)"),10.5,true,ink,2);}
-  head("Colores de alerta del Sistema de Emergencias Hídricas");
-  SEH.forEach(function(a){txt("Alerta "+a.t.toLowerCase()+": "+a.d,9.5,false,ink,1.5);});
-  txt("Cadena de aviso: AIC o empresa de la represa → Defensa Civil de Neuquén y Río Negro → municipio → población. La alerta roja llega con sirenas, radio, TV, altavoces y en persona.",9.5,false,muted,3);
-  if(isCipo()){head("Nuestra vía de escape (Cipolletti)");txt(escapeStep(),10.5,true,ink,2);txt("Si falla una represa, el agua tarda al menos unas 10 horas en llegar a Cipolletti (Plan Local para Emergencias 2024). Salir apenas suena la alerta roja.",9.5,false,muted,3);}
-  head("Teléfonos de emergencia");
-  txt(nums().map(function(n){return n[0]+"  "+n[1];}).join("     "),11,true,red,2);
-  head("Reglas de oro");
-  ["Nunca cruzar agua que corre: arroyos, cañadones, badenes ni canales.","Con tormenta, lejos de costas, cañadones y bardas.","Con alerta naranja o roja del SMN, no viajar.","Con alerta roja de represa o si las autoridades piden evacuar, salir ya con la mochila hacia la zona alta."].forEach(function(x){txt("•  "+x,10.5,false,ink,2);});
-  STAGES.forEach(function(s){var p=stageProg(s.n);head("Etapa "+s.n+" · "+s.t+"   ("+p[0]+"/"+p[1]+")");
-    tasksFor(s.n).forEach(function(tk){var st=status(tk);box(st==="ok"||st==="na",tk.t,st==="na"?"no corresponde":st==="later"?"pendiente":tk.qty||"");});});
-  y+=4;need(12);txt("Guía de preparación general. Ante una orden oficial, se sigue la orden oficial. Armá o actualizá tu plan en: "+APP_URL,8.5,false,muted);
-  var n=doc.getNumberOfPages();for(var i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(140);doc.text("Alerta Confluencia · Plan familiar de evacuación · página "+i+" de "+n,W/2,292,{align:"center"});}
+  var doc=MiniPDF(),W=210,H=297,M=14,y=0;
+  var INK=[21,34,42],MUT=[96,110,118],DEEP=[15,58,74],SOFT=[238,243,245],LINE=[205,214,219],OK=[44,138,85],
+      C1=[226,113,28],C1S=[253,239,226],C2=[198,40,40],C2S=[251,231,231],C3=[31,111,178],C3S=[228,239,250];
+  var t=total(),pct=t[1]?Math.round(t[0]*100/t[1]):0,loc=S.loc||"Neuquén y Río Negro";
+  function F(c){doc.setFillColor(c[0],c[1],c[2]);}function D(c){doc.setDrawColor(c[0],c[1],c[2]);}function T(c){doc.setTextColor(c[0],c[1],c[2]);}
+  function tx(s,x,yy,size,bold,c,al){doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);T(c||INK);doc.text(String(s),x,yy,al?{align:al}:undefined);}
+  function wr(s,x,yy,w,size,bold,c,lh){doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);T(c||INK);var L=doc.splitTextToSize(String(s),w);lh=lh||size*0.43;L.forEach(function(l,i){doc.text(l,x,yy+i*lh);});return yy+L.length*lh;}
+  function lines(s,w,size,bold){doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);return doc.splitTextToSize(String(s),w).length;}
+  function val(v){v=(v||"").trim();return v||"(completar en la app)";}
+  function band(n,title,sub,c,cs){F(c);doc.rect(0,0,W,30,"F");F([255,255,255]);doc.circle(M+9,15,8,"F");tx(n,M+9,18.6,15,true,c,"center");
+    tx(title,M+22,14,18,true,[255,255,255]);tx(sub,M+22,21.5,9.5,false,[255,255,255]);tx(loc,W-M,9,8.5,true,[255,255,255],"right");y=40;}
+  function sec(s,c){tx(s,M,y,12,true,c||DEEP);D(c||DEEP);doc.setLineWidth(0.6);doc.line(M,y+1.8,M+doc.getTextWidth(s)+1,y+1.8);y+=7;}
+  function chk(x,yy,done,c){D(done?c:[160,170,175]);doc.setLineWidth(0.4);doc.roundedRect(x,yy-3.4,4,4,0.8,done?"FD":"S",done?c:null);if(done){D([255,255,255]);doc.setLineWidth(0.7);doc.line(x+0.8,yy-1.4,x+1.7,yy-0.4);doc.line(x+1.7,yy-0.4,x+3.3,yy-2.7);}}
+  function newPage(){doc.addPage();}
+  function needY(h,redo){if(y+h>282){newPage();redo&&redo();}}
+  var TS=function(k){var tk=null;STAGES.forEach(function(st){tasksFor(st.n).forEach(function(x){if(x.id===k)tk=x;});});return tk;};
+  var big=nums();
+
+  /* ================= INICIO ================= */
+  F(DEEP);doc.rect(0,0,W,58,"F");
+  // logo
+  doc.setLineWidth(1.4);D([127,208,234]);doc.bezier(M+2,10,M+5,15,M+8,18,M+11,20);D([255,176,140]);doc.bezier(M+20,10,M+17,15,M+14,18,M+11,20);D([255,255,255]);doc.setLineWidth(1.8);doc.bezier(M+11,20,M+11,24,M+14,27,M+20,29);
+  tx("ALERTA CONFLUENCIA",M+26,15,9,true,[255,176,140]);
+  tx("Plan de evacuación",M+26,26,22,true,[255,255,255]);tx("de nuestra familia",M+26,35,22,true,[255,255,255]);
+  tx(loc+"  ·  El Niño 2026-27  ·  "+new Date().toLocaleDateString("es-AR"),M+26,44,10,false,[220,232,236]);
+  // progreso
+  F([255,255,255]);doc.roundedRect(W-M-38,12,38,32,4,"F");tx(pct+"%",W-M-19,28,20,true,DEEP,"center");tx("del plan listo",W-M-19,35,8,false,MUT,"center");
+  F([220,230,234]);doc.rect(W-M-33,38.5,28,2,"F");F(OK);doc.rect(W-M-33,38.5,28*pct/100,2,"F");
+  y=68;
+  sec("Nuestro grupo familiar");
+  var mem=S.members.length?S.members.slice():[];
+  var cw=(W-2*M-6)/2,ch=17,i;
+  mem.forEach(function(m,k){var cx=M+(k%2)*(cw+6),cy=y+Math.floor(k/2)*(ch+4);F(SOFT);doc.roundedRect(cx,cy,cw,ch,3,"F");
+    F(DEEP);doc.circle(cx+8,cy+ch/2,5.2,"F");tx((m.name||TYPES[m.type]).trim().charAt(0).toUpperCase(),cx+8,cy+ch/2+2,11,true,[255,255,255],"center");
+    tx(m.name||TYPES[m.type],cx+16,cy+7,11,true,INK);tx(TYPES[m.type],cx+16,cy+12,8.5,false,MUT);
+    var nx=cx+16+doc.getTextWidth(TYPES[m.type])+3;(m.needs||[]).slice(0,2).forEach(function(n){var lb=NEEDS[n];doc.setFont("helvetica","bold");doc.setFontSize(7);var w=doc.getTextWidth(lb)+4;if(nx+w>cx+cw-2)return;F(C1S);doc.roundedRect(nx,cy+9,w,4.6,2,"F");tx(lb,nx+2,cy+12.4,7,true,C1);nx+=w+2;});});
+  if(!mem.length){F(SOFT);doc.roundedRect(M,y,W-2*M,ch,3,"F");tx("Cargá a tu familia en la app para completar esta parte.",M+6,y+10,10,false,MUT);}
+  var rowsM=Math.max(1,Math.ceil(mem.length/2));y+=rowsM*(ch+4);
+  if(S.pets){F(SOFT);doc.roundedRect(M,y,W-2*M,9,3,"F");tx("Mascotas: "+S.pets+"  ·  van con nosotros, con correa o transportadora, comida y agua.",M+5,y+6,9.5,false,INK);y+=13;}
+  y+=2;sec("Dónde nos encontramos y a quién avisamos");
+  var cards=[["PUNTO DE ENCUENTRO CERCA DE CASA",S.meet1,C3],["PUNTO DE ENCUENTRO FUERA DEL BARRIO",S.meet2,C3],["CONTACTO FUERA DE LA ZONA",(S.ocName||"")+(S.ocPhone?" · "+S.ocPhone:""),C1],["ZONA ALTA MÁS CERCANA",S.high,OK]];
+  if(S.school)cards.push(["QUIÉN BUSCA A LOS CHICOS",S.school,C2]);if(S.shelter)cards.push(["CENTRO DE EVACUACIÓN",S.shelter,C2]);
+  cards.forEach(function(c,k){var cx=M+(k%2)*(cw+6),cy=y+Math.floor(k/2)*20;F([255,255,255]);D(LINE);doc.setLineWidth(0.3);doc.roundedRect(cx,cy,cw,16,3,"FD");F(c[2]);doc.rect(cx,cy+2,1.6,12,"F");
+    tx(c[0],cx+5,cy+5.5,7,true,c[2]);wr(val(c[1]),cx+5,cy+10.5,cw-8,10,true,(c[1]||"").trim()?INK:MUT,4.2);});
+  y+=Math.ceil(cards.length/2)*20+2;
+  // índice
+  sec("Este plan tiene tres partes");
+  var idx=[["1","Mochila y recursos","Qué preparar y qué ya tenemos",C1,C1S],["2","Alarmas: ¿qué hacemos?","Cada color y qué hacer",C2,C2S],["3","Mapa de evacuación","Por dónde salimos y a dónde vamos",C3,C3S]];
+  var iw=(W-2*M-8)/3;idx.forEach(function(a,k){var cx=M+k*(iw+4);F(a[4]);doc.roundedRect(cx,y,iw,22,3,"F");F(a[3]);doc.circle(cx+7,y+7.5,4.2,"F");tx(a[0],cx+7,y+9.3,10,true,[255,255,255],"center");
+    wr(a[1],cx+13,y+6.5,iw-15,9.5,true,a[3],3.8);wr(a[2],cx+4,y+16.5,iw-7,7.5,false,MUT,3.2);});
+  y+=28;
+  // avance por etapa
+  needY(30);sec("Cómo vamos con el plan");
+  var sw=(W-2*M-12)/5;STAGES.forEach(function(st,k){var p=stageProg(st.n),r=p[1]?p[0]/p[1]:0,cx=M+k*(sw+3);tx(st.n+". "+st.t,cx,y,8.5,true,INK);F([226,232,235]);doc.roundedRect(cx,y+2,sw,2.6,1.3,"F");if(r>0){F(r>=1?OK:C1);doc.roundedRect(cx,y+2,Math.max(2.6,sw*r),2.6,1.3,"F");}tx(p[0]+" de "+p[1],cx,y+9,7.5,false,MUT);});
+  y+=16;
+  // teléfonos
+  needY(24);F(C2S);doc.roundedRect(M,y,W-2*M,20,3,"F");tx("TELÉFONOS DE EMERGENCIA",M+5,y+6,8,true,C2);
+  var px=M+5;big.forEach(function(n){doc.setFont("helvetica","bold");doc.setFontSize(14);var w1=doc.getTextWidth(n[0]);doc.setFont("helvetica","normal");doc.setFontSize(7.5);var w2=doc.getTextWidth(n[1]);var w=Math.max(w1,w2);if(px+w>W-M-3)return;tx(n[0],px,y+13.5,14,true,C2);tx(n[1],px,y+17.5,7.5,false,INK);px+=w+6;});
+
+  y+=26;if(y+18<284){F(DEEP);doc.roundedRect(M,y,W-2*M,17,3,"F");tx("REGLAS DE ORO",M+5,y+5.5,8,true,[255,176,140]);tx("Nunca cruzar agua que corre  ·  Con tormenta, lejos de costas, cañadones y bardas",M+5,y+10.2,8.8,false,[255,255,255]);tx("Con alerta roja: salir ya hacia la zona alta  ·  Seguir solo las indicaciones oficiales",M+5,y+14.4,8.8,false,[255,255,255]);}
+  /* ================= 1 MOCHILA ================= */
+  newPage();var p=S.members.length||1,d=zoneDays();
+  band("1","Mochila y recursos","Para "+p+(p===1?" persona":" personas")+" y "+d+" días de reserva, según cómo crece el agua en tu zona",C1,C1S);
+  // ilustración mochila
+  F(C1S);doc.roundedRect(W-M-34,y-2,34,40,4,"F");F(C1);doc.roundedRect(W-M-27,y+6,20,26,4,"F");F([255,255,255]);doc.roundedRect(W-M-23,y+14,12,8,2,"F");D(C1);doc.setLineWidth(1.6);doc.bezier(W-M-22,y+6,W-M-22,y+1,W-M-12,y+1,W-M-12,y+6);
+  wr("Una mochila por familia, cerca de la puerta, lista para salir en 5 minutos. Revisala cada 3 meses: vencimientos, pilas y talles.",M,y+3,W-2*M-42,10,false,INK,4.4);
+  var kd=0,kt=0;tasksFor(3).forEach(function(tk){if(/^k/.test(tk.id)){kt++;var s=status(tk);if(s==="ok"||s==="na")kd++;}});
+  tx(kd+" de "+kt+" cosas listas",M,y+20,16,true,C1);F([240,226,212]);doc.roundedRect(M,y+23,W-2*M-42,3,1.5,"F");if(kt){F(C1);doc.roundedRect(M,y+23,Math.max(3,(W-2*M-42)*kd/kt),3,1.5,"F");}
+  y+=44;
+  var groups=[["Agua y comida",["k1","k2"]],["Salud",["k4","k5","k11"]],["Luz y comunicación",["k6","k7"]],["Documentos y dinero",["k3","k8","k15"]],["Abrigo y herramientas",["k9","k10","k19","k20"]],["Para cada integrante",["k13","k12","k14","k16","k17","k18"]]];
+  var gw=(W-2*M-6)/2,colY=[y,y];
+  groups.forEach(function(g){var items=g[1].map(TS).filter(Boolean);if(!items.length)return;var ci=colY[0]<=colY[1]?0:1,gx=M+ci*(gw+6),gy=colY[ci];
+    var hh=8;items.forEach(function(tk){hh+=lines(tk.t,gw-12,9.5,false)*4+(tk.qty?3.6:0)+2.4;});
+    if(gy+hh>284){return;}
+    F([255,255,255]);D(LINE);doc.setLineWidth(0.3);doc.roundedRect(gx,gy,gw,hh+2,3,"FD");F(C1);doc.roundedRect(gx,gy,gw,7,3,"F");doc.rect(gx,gy+4,gw,3,"F");tx(g[0].toUpperCase(),gx+4,gy+5,8,true,[255,255,255]);
+    var iy=gy+13;items.forEach(function(tk){var s=status(tk),done=s==="ok"||s==="na";chk(gx+4,iy,done,OK);var ny=wr(tk.t,gx+10,iy,gw-13,9.5,done,done?MUT:INK,4);if(tk.qty){tx(tk.qty,gx+10,ny-0.6,7.8,true,C1);ny+=3.6;}if(s==="later")tx("pendiente",gx+gw-3,iy,7,true,C2,"right");iy=ny+2.4;});
+    colY[ci]=gy+hh+6;});
+  y=Math.max(colY[0],colY[1])+2;
+  var home=tasksFor(3).filter(function(tk){return /^h/.test(tk.id);});
+  if(home.length){var hh2=10+Math.ceil(home.length/2)*7;if(y+hh2>284){newPage();y=20;}
+    F(C1S);doc.roundedRect(M,y,W-2*M,hh2,3,"F");tx("LA CASA, PREPARADA",M+4,y+6,8,true,C1);
+    home.forEach(function(tk,k){var s=status(tk),done=s==="ok"||s==="na",hx=M+4+(k%2)*((W-2*M)/2),hy=y+13+Math.floor(k/2)*7;chk(hx,hy,done,OK);doc.setFont("helvetica","normal");doc.setFontSize(9);var lb=doc.splitTextToSize(tk.t,(W-2*M)/2-12)[0];tx(lb,hx+6,hy,9,false,done?MUT:INK);});
+    y+=hh2+4;}
+
+  /* ================= 2 ALARMAS ================= */
+  newPage();band("2","Alarmas: ¿qué hacemos?","Los colores del Sistema de Emergencias Hídricas de los ríos Limay, Neuquén y Negro",C2,C2S);
+  wr("Escuchá a Defensa Civil por radio y televisión. Cuando anuncien un color, buscalo en esta página y hagan los pasos en orden. Ante una orden oficial, se sigue la orden oficial.",M,y-1,W-2*M,9.5,false,INK,4.2);y+=10;
+  var oc=(S.ocName||"").trim()||"el contacto de afuera",hi=(S.high||"").trim()||"la zona alta más cercana";
+  function stepTxt(a){return a.replace("{escape}",escapeStep()).replace("{high}",hi).replace("{oc}",oc).replace("{meet1}",(S.meet1||"").trim()||"el punto de encuentro").replace("{route}",(S.route||"").trim()||"la ruta acordada");}
+  var lvls=[["met","Meteorológica",[51,195,220],INK],["bla","Blanca",[255,255,255],INK],["ver","Verde",[47,174,78],[255,255,255]],["ama","Amarilla",[244,208,63],INK],["roj","Roja",[214,40,40],[255,255,255]]];
+  lvls.forEach(function(L){var sd=SEH.filter(function(z){return z.k===L[0];})[0],acts=LEVELS[L[0]].a.filter(function(x){return x!=="{escape}"||isCipo();}).slice(0,L[0]==="roj"?5:3).map(stepTxt);
+    var rw=W-2*M-44,hh=8+lines(sd.d,rw,8.5,false)*3.6;acts.forEach(function(a){hh+=lines(a,rw-6,9,false)*3.9+1.2;});hh=Math.max(hh+1,22);
+    if(y+hh>284){newPage();y=20;}
+    D(L[0]==="bla"?[150,160,165]:L[2]);doc.setLineWidth(L[0]==="roj"?1.2:0.4);F([255,255,255]);doc.roundedRect(M,y,W-2*M,hh,3,"FD");
+    F(L[2]);D(L[0]==="bla"?[150,160,165]:L[2]);doc.setLineWidth(0.4);doc.roundedRect(M,y,38,hh,3,L[0]==="bla"?"FD":"F");
+    tx("ALERTA",M+19,y+hh/2-2,7.5,true,L[3],"center");tx(L[1].toUpperCase(),M+19,y+hh/2+3.5,L[1].length>9?9:11,true,L[3],"center");
+    var ax=M+44,ay=wr(sd.d,ax,y+5.5,rw,8.5,false,MUT,3.6)+1.6;tx(L[0]==="roj"?"QUÉ HACEMOS: SALIR YA":"QUÉ HACEMOS",ax,ay,7.5,true,L[0]==="ama"?[150,120,0]:(L[0]==="bla"||L[0]==="met"?DEEP:L[2]));ay+=4.4;
+    acts.forEach(function(a,k){tx((k+1)+".",ax,ay,9,true,INK);ay=wr(a,ax+5,ay,rw-6,9,false,INK,3.9)+1.2;});
+    y+=hh+3;});
+  // cadena
+  y+=5;if(y+40>284){newPage();y=20;}
+  sec("Cómo nos llega el aviso",C2);
+  var ch4=[["AIC o empresa","de la represa"],["Defensa Civil","Neuquén y Río Negro"],["Municipio","intendente"],["Nuestra familia","y los vecinos"]],bw=(W-2*M-18)/4;
+  ch4.forEach(function(c,k){var cx=M+k*(bw+6);F(k===3?C2S:SOFT);doc.roundedRect(cx,y,bw,15,3,"F");tx(c[0],cx+bw/2,y+6.5,9,true,k===3?C2:DEEP,"center");tx(c[1],cx+bw/2,y+11,7.5,false,MUT,"center");
+    if(k<3){F(MUT);doc.poly([[cx+bw+1.2,y+5.5],[cx+bw+4.8,y+7.5],[cx+bw+1.2,y+9.5]],"F");}});
+  y+=20;wr("La alerta roja llega con sirenas de Policía y Bomberos, radio, televisión, altavoces y en persona. No reenvíes audios ni mensajes sin fuente oficial. Los colores del SMN (amarillo, naranja, rojo) son del clima: con naranja o roja, no viajar.",M,y,W-2*M,8.5,false,MUT,3.7);
+
+  /* ================= 3 MAPA ================= */
+  newPage();var bs=myBasins();
+  band("3","Mapa de evacuación","Por dónde salimos y a dónde vamos"+(bs.length?" · "+bs.map(function(b){return b.name;}).join(" y "):""),C3,C3S);
+  sec("Nuestro recorrido",C3);
+  var stops=[["Casa","Salimos con la mochila. Cortamos luz, gas y agua.",DEEP],["Por dónde salimos",S.route,C1],["Punto de encuentro cerca",S.meet1,C3],["Zona alta",S.high,OK],["Punto de encuentro lejos",S.meet2,C3]];
+  if(S.shelter)stops.push(["Centro de evacuación",S.shelter,C2]);
+  var sx=M+8,sy=y+4;D(C3);doc.setLineWidth(1);doc.setLineDash([1.6,1.6]);doc.line(sx,sy,sx,sy+(stops.length-1)*15);doc.setLineDash([]);
+  stops.forEach(function(st,k){var cy=sy+k*15;F(st[2]);doc.circle(sx,cy,4.2,"F");tx(String(k+1),sx,cy+1.6,9,true,[255,255,255],"center");tx(st[0].toUpperCase(),sx+8,cy-1.2,7.5,true,st[2]);wr(val(st[1]),sx+8,cy+3.6,W-M-80-(sx+8)-4,10,true,(st[1]||"").trim()?INK:MUT,4);});
+  // mapa esquemático
+  var mx=W-M-80,my=y-2,mw=80,mh=Math.max(80,(stops.length-1)*15+12);
+  F([246,249,251]);D(LINE);doc.setLineWidth(0.3);doc.roundedRect(mx,my,mw,mh,3,"FD");
+  if(isCipo()){
+    F([214,236,220]);doc.roundedRect(mx+22,my+5,mw-27,15,2,"F");tx("ZONA ALTA (NORTE)",mx+22+(mw-27)/2,my+11,7,true,OK,"center");tx("B° Ferri · Distrito Noroeste",mx+22+(mw-27)/2,my+16,6.5,false,INK,"center");
+    F([250,222,222]);doc.roundedRect(mx+22,my+30,mw-27,22,2,"F");tx("CIUDAD Y BARRIOS",mx+22+(mw-27)/2,my+37,7,true,C2,"center");tx("Centro · Costa Norte · Costa Sur",mx+22+(mw-27)/2,my+42,6,false,INK,"center");tx("Labraña · Pte 83 · Tres Luces",mx+22+(mw-27)/2,my+46,6,false,INK,"center");tx("Isla Jordán",mx+22+(mw-27)/2,my+50,6,false,INK,"center");
+    D(C1);doc.setLineWidth(0.9);[0.25,0.5,0.75].forEach(function(f){var ax=mx+22+(mw-27)*f;doc.line(ax,my+30,ax,my+22.5);F(C1);doc.poly([[ax-1.6,my+23.5],[ax,my+20.5],[ax+1.6,my+23.5]],"F");});
+    D([58,143,183]);doc.setLineWidth(3);doc.bezier(mx+14,my+4,mx+12,my+25,mx+16,my+45,mx+19,my+58);doc.bezier(mx+4,my+64,mx+12,my+60,mx+16,my+58,mx+19,my+58);doc.bezier(mx+19,my+58,mx+40,my+61,mx+60,my+62,mx+mw-3,my+63);
+    tx("R. Neuquén",mx+2,my+44,5.8,false,[58,143,183]);tx("R. Limay",mx+3,my+59,5.8,false,[58,143,183]);tx("Río Negro",mx+mw-4,my+68,6,false,[58,143,183],"right");
+    F([250,222,222]);doc.roundedRect(mx+24,my+67,22,6,1.5,"F");tx("Las Perlas",mx+35,my+71,6,true,C2,"center");D(C1);doc.setLineWidth(0.9);doc.line(mx+35,my+73,mx+35,my+76.5);F(C1);doc.poly([[mx+33.4,my+75.6],[mx+35,my+78.4],[mx+36.6,my+75.6]],"F");
+    tx("barda sur",mx+38,my+77.5,6,false,MUT);
+  }else if(geo()&&geo().r){var g=geo(),BL=[58,143,183],GR=[47,174,78];
+    var hr={N:[mx+6,my+5,mw-12,14],S:[mx+6,my+mh-19,mw-12,14],E:[mx+mw-20,my+6,14,mh-12],O:[mx+6,my+6,14,mh-12]}[g.hi];
+    F([214,236,220]);doc.roundedRect(hr[0],hr[1],hr[2],hr[3],2,"F");
+    g.r.forEach(function(r){D(BL);doc.setLineWidth(3.2);var sd=r[1];
+      if(sd==="S"){doc.bezier(mx+2,my+mh-9,mx+25,my+mh-14,mx+55,my+mh-3,mx+mw-2,my+mh-10);tx(r[0],mx+mw*0.42,my+mh-13,6.5,true,BL,"center");}
+      else if(sd==="N"){doc.bezier(mx+2,my+9,mx+25,my+14,mx+55,my+3,mx+mw-2,my+10);tx(r[0],mx+4,my+18,6.5,true,BL);}
+      else if(sd==="E"){doc.bezier(mx+mw-9,my+2,mx+mw-14,my+25,mx+mw-3,my+55,mx+mw-10,my+mh-2);tx(r[0],mx+mw-12,my+(g.hi==="N"?mh/2-8:12),6.5,true,BL,"right");}
+      else{doc.bezier(mx+9,my+2,mx+14,my+25,mx+3,my+55,mx+10,my+mh-2);tx(r[0],mx+12,my+(g.hi==="N"?mh/2-8:12),6.5,true,BL);}});
+    var ccx=mx+mw/2,ccy=my+mh/2;
+    if(g.road){D([138,150,156]);doc.setLineWidth(1.6);doc.setLineDash([3,1.6]);if(g.road[1]==="EO"){doc.line(mx+1,ccy+11,mx+mw-1,ccy+11);doc.setLineDash([]);tx(g.road[0],g.hi==="O"?mx+mw-14:mx+14,ccy+9,6.2,false,MUT,g.hi==="O"?"right":"left");}
+      else{var rx=ccx+(g.hi==="O"?-17:17);doc.line(rx,my+1,rx,my+mh-1);doc.setLineDash([]);tx(g.road[0],rx+(g.hi==="O"?-2:2),my+mh-22,6.2,false,MUT,g.hi==="O"?"right":"left");}}
+    F([250,222,222]);doc.roundedRect(ccx-15,ccy-5,30,10,2,"F");doc.setFont("helvetica","bold");doc.setFontSize(6.8);tx(doc.splitTextToSize(S.loc,28)[0],ccx,ccy+1.2,6.8,true,C2,"center");
+    var A={N:[ccx,ccy-5,ccx,my+21.5],S:[ccx,ccy+5,ccx,my+mh-21.5],E:[ccx+15,ccy,mx+mw-22,ccy],O:[ccx-15,ccy,mx+22,ccy]}[g.hi];
+    D(C1);doc.setLineWidth(1.3);doc.line(A[0],A[1],A[2],A[3]);F(C1);
+    if(g.hi==="N")doc.poly([[A[2]-2,A[3]+2.6],[A[2],A[3]-0.6],[A[2]+2,A[3]+2.6]],"F");else if(g.hi==="S")doc.poly([[A[2]-2,A[3]-2.6],[A[2],A[3]+0.6],[A[2]+2,A[3]-2.6]],"F");else if(g.hi==="E")doc.poly([[A[2]-2.6,A[3]-2],[A[2]+0.6,A[3]],[A[2]-2.6,A[3]+2]],"F");else doc.poly([[A[2]+2.6,A[3]-2],[A[2]-0.6,A[3]],[A[2]+2.6,A[3]+2]],"F");
+    if(g.hi==="N"||g.hi==="S")tx(g.hiN.toUpperCase(),hr[0]+hr[2]/2,hr[1]+hr[3]/2+1.3,6.8,true,OK,"center");else{tx("ZONA",hr[0]+hr[2]/2,hr[1]+hr[3]/2-1,6.5,true,OK,"center");tx("ALTA",hr[0]+hr[2]/2,hr[1]+hr[3]/2+3,6.5,true,OK,"center");}
+    var nx2=g.hi==="O"?mx+mw-8:mx+8,ny2=g.hi==="N"?my+mh/2-6:my+24;F([255,255,255]);D([138,150,156]);doc.setLineWidth(0.3);doc.circle(nx2,ny2,3.6,"FD");F(DEEP);doc.poly([[nx2,ny2-2.8],[nx2+1.3,ny2+1.2],[nx2,ny2+0.5],[nx2-1.3,ny2+1.2]],"F");tx("N",nx2,ny2-4.6,5.5,true,INK,"center");
+  }else{
+    var hasRiver=bs.some(function(b){return b.speed!==0&&/[Rr]ío|lago|arroyo/i.test(b.rivers);});
+    F([214,236,220]);doc.roundedRect(mx+6,my+5,mw-12,16,2,"F");tx("ZONA ALTA",mx+mw/2,my+11.5,7.5,true,OK,"center");doc.setFont("helvetica","normal");doc.setFontSize(6.8);tx(doc.splitTextToSize(val(S.high),mw-18)[0],mx+mw/2,my+16.5,6.8,false,INK,"center");
+    F([255,255,255]);D(DEEP);doc.setLineWidth(0.5);doc.roundedRect(mx+mw/2-12,my+40,24,13,2,"FD");doc.poly([[mx+mw/2-12,my+40],[mx+mw/2,my+33],[mx+mw/2+12,my+40]],"FD");tx("CASA",mx+mw/2,my+48.5,7.5,true,DEEP,"center");
+    D(C1);doc.setLineWidth(1);doc.setLineDash([1.4,1.2]);doc.line(mx+mw/2,my+33,mx+mw/2,my+24);doc.setLineDash([]);F(C1);doc.poly([[mx+mw/2-1.8,my+25],[mx+mw/2,my+21.5],[mx+mw/2+1.8,my+25]],"F");
+    if(hasRiver){D([58,143,183]);doc.setLineWidth(4);doc.bezier(mx+3,my+66,mx+25,my+60,mx+55,my+72,mx+mw-3,my+64);doc.setFont("helvetica","normal");doc.setFontSize(6.5);tx(doc.splitTextToSize(bs[0].rivers,mw-10)[0],mx+mw/2,my+76,6.5,false,[58,143,183],"center");tx("alejarse del agua",mx+mw/2,my+59,6.5,true,C2,"center");}
+    else{D([58,143,183]);doc.setLineWidth(1.2);doc.setLineDash([2,1.5]);doc.bezier(mx+8,my+70,mx+20,my+60,mx+30,my+74,mx+44,my+64);doc.setLineDash([]);tx("cañadones y calles que se anegan",mx+mw/2,my+76,6.5,false,[58,143,183],"center");}
+  }
+  tx("Esquema orientativo, no es un mapa a escala",mx+mw/2,my+mh+4,6.5,false,MUT,"center");
+  y=Math.max(sy+(stops.length-1)*15+10,my+mh+10);
+  // lo que hay que saber de la zona
+  if(isCipo()){var bb=CIPO_B.filter(function(x){return x.k===S.barrio;})[0];F(C3S);var hh3=12+lines(escapeStep(),W-2*M-10,10,true)*4.3;doc.roundedRect(M,y,W-2*M,hh3,3,"F");tx("NUESTRA VÍA DE ESCAPE"+(bb?" · BARRIO "+bb.n.toUpperCase():""),M+5,y+6,8,true,C3);wr(escapeStep(),M+5,y+11.5,W-2*M-10,10,true,INK,4.3);y+=hh3+5;
+    sec("Si falla una represa, el agua tarda en llegar a Cipolletti",C3);var tw=(W-2*M-8)/3;CIPO_T.slice(0,6).forEach(function(r,k){var cx=M+(k%3)*(tw+4),cy=y+Math.floor(k/3)*13;F(SOFT);doc.roundedRect(cx,cy,tw,11,2,"F");tx(r[1],cx+4,cy+5,9.5,true,C3);tx(r[0].replace("Rotura de ",""),cx+4,cy+9,7,false,MUT);});
+    y+=28;wr("Hay tiempo para salir ordenadamente si actuamos apenas suena la alerta roja. En el peor escenario el centro queda con más de 1,5 m de agua: vamos a la zona alta, no a un techo.",M,y,W-2*M,9,false,INK,4);y+=10;}
+  var gg=geo();
+  if(gg){var qrT=(S.high||"").trim()?mapLink(S.high.trim()):((S.meet1||"").trim()?mapLink(S.meet1.trim()):mapLink("")),QM=qrMatrix(qrT),qw=QM?30:0;
+    var vtxt=isCipo()?"":(gg.vias||""),vh=12+lines(vtxt,W-2*M-10-qw,9.5,false)*4.1;vh=Math.max(vh,QM?36:0);if(y+vh>284){newPage();y=20;}
+    if(vtxt||QM){F(C3S);doc.roundedRect(M,y,W-2*M,vh,3,"F");tx((vtxt?"HACIA DÓNDE SALIR · ":"NUESTRA ZONA ALTA EN EL MAPA · ")+(gg.hiN||"ZONA ALTA").toUpperCase(),M+5,y+6,8,true,C3);wr(vtxt,M+5,y+11.5,W-2*M-12-qw,9.5,false,INK,4.1);
+    if(QM){var qs=24,cell=qs/QM.length,qx=W-M-qs-4,qy=y+4;F([255,255,255]);doc.rect(qx-1.5,qy-1.5,qs+3,qs+3,"F");F(DEEP);QM.forEach(function(row,r){row.forEach(function(dk,c){if(dk)doc.rect(qx+c*cell,qy+r*cell,cell+0.05,cell+0.05,"F");});});tx(((S.high||"").trim()?"Zona alta":"Ver")+" en el mapa",qx+qs/2,qy+qs+4.5,6.5,true,C3,"center");}
+    y+=vh+5;}
+    if(gg.zonas&&gg.zonas.length){var zh=9;gg.zonas.forEach(function(z){zh+=lines(z,W-2*M-14,8.8,false)*3.8+1;});if(y+zh>284){newPage();y=20;}
+      F([255,255,255]);D(LINE);doc.setLineWidth(0.3);doc.roundedRect(M,y,W-2*M,zh,3,"FD");F(C2);doc.rect(M,y+2,1.6,zh-4,"F");tx("ZONAS QUE REQUIEREN MÁS ATENCIÓN",M+5,y+6,8,true,C2);var zy=y+11;gg.zonas.forEach(function(z){tx("•",M+6,zy,8.8,false,INK);zy=wr(z,M+10,zy,W-2*M-14,8.8,false,INK,3.8)+1;});y+=zh+4;}
+    if(y+12<284){wr(PROV_CENTERS[prov()],M,y,W-2*M,8.5,false,INK,3.7);y+=9;}
+    if(gg.src&&gg.src.length&&y+8<284){wr("Fuentes: "+gg.src.map(function(k){return SRC[k][0];}).join(" · ")+".",M,y,W-2*M,7,false,MUT,3.1);y+=4+3.1*lines("Fuentes: "+gg.src.map(function(k){return SRC[k][0];}).join(" · "),W-2*M,7,false);}
+  }else if(!isCipo()){var tips=["Elegí un camino que no cruce arroyos, cañadones, badenes ni canales de riego.","Probalo de día y de noche, caminando: cuánto tardan y por dónde se puede pasar.","Pedí a Defensa Civil de tu localidad (103) el mapa oficial de zonas inundables y vías de evacuación."];
+    F(C3S);var ht=10+tips.length*5;doc.roundedRect(M,y,W-2*M,ht,3,"F");tx("CÓMO ELEGIR NUESTRO CAMINO",M+5,y+6,8,true,C3);tips.forEach(function(x,k){tx("•  "+x,M+5,y+11.5+k*5,8.8,false,INK);});y+=ht+5;}
+  (isCipo()?[]:bs).forEach(function(b){var sg=(b.signs||[]).slice(0,3),hh4=14+sg.length*4.6;if(y+hh4>284){newPage();y=20;}
+    F([255,255,255]);D(LINE);doc.setLineWidth(0.3);doc.roundedRect(M,y,W-2*M,hh4,3,"FD");F(C3);doc.rect(M,y+2,1.6,hh4-4,"F");
+    tx(b.name,M+5,y+6,10.5,true,DEEP);tx(b.speedTxt,W-M-4,y+6,8.5,true,C2,"right");tx("SEÑALES PARA ESTAR ATENTOS",M+5,y+11,7,true,MUT);
+    sg.forEach(function(x,k){doc.setFont("helvetica","normal");doc.setFontSize(8.8);tx("•  "+doc.splitTextToSize(x,W-2*M-14)[0],M+6,y+15.5+k*4.6,8.8,false,INK);});y+=hh4+4;});
+  var XLp=expLevel();if(XLp){var hx=8+lines(XLp.d,W-2*M-10,8.5,false)*3.7;if(y+hx>284){newPage();y=20;}F(SOFT);doc.roundedRect(M,y,W-2*M,hx,3,"F");tx("NUESTRA CASA Y EL RÍO: "+XLp.t.toUpperCase(),M+5,y+5,8,true,DEEP);wr(XLp.d,M+5,y+9.5,W-2*M-10,8.5,false,INK,3.7);y+=hx+4;}
+
+  // pie
+  var n=doc.getNumberOfPages();for(var pg=1;pg<=n;pg++){doc.setPage(pg);tx("Alerta Confluencia · Plan familiar de evacuación · "+loc+"   ·   página "+pg+" de "+n,W/2,291,7.5,false,[140,150,155],"center");tx(APP_URL.replace(/^https?:\/\//,""),W/2,294.5,6.5,false,[160,168,172],"center");}
   return doc.output("blob");
 }
 

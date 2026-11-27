@@ -1,0 +1,22 @@
+{
+  "name": "Alerta Confluencia · Plan familiar de evacuación",
+  "short_name": "Alerta Confluencia",
+  "description": "Plan familiar de evacuación ante El Niño 2026-27 en Neuquén y el Alto Valle de Río Negro.",
+  "lang": "es-AR",
+  "start_url": "./#portada",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f3a4a",
+  "theme_color": "#0f3a4a",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Modo emergencia", "short_name": "Emergencia", "url": "./#emergencia", "icons": [{ "src": "icono-192.png", "sizes": "192x192" }] },
+    { "name": "Mi plan", "url": "./#inicio", "icons": [{ "src": "icono-192.png", "sizes": "192x192" }] }
+  ]
+}

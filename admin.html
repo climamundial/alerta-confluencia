@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Alerta Confluencia · Panel de alertas</title>
+<meta name="theme-color" content="#0f3a4a">
+<link rel="icon" href="icono-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#0f3a4a;--ink:#14232a;--mut:#5b6b72;--line:#d5dee1;--soft:#eef3f4;--bg:#f6f8f8;--surface:#fff;--accent:#e2571c;--ok:#1f8a4c;--r:#c62828;
+  --display:"Archivo",system-ui,sans-serif;--body:"Atkinson Hyperlegible",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+header{background:var(--deep);color:#fff;padding:12px 0}
+header .wrap{display:flex;align-items:center;gap:12px}
+header svg{width:40px;height:40px;flex:none;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+header b{font-family:var(--display);font-size:1.1rem;display:block}
+header small{opacity:.8}
+header .sp{flex:1}
+.hbtn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:6px 12px;font-size:.85rem;min-height:36px}
+h2{font-family:var(--display);font-size:1.25rem;margin:26px 0 8px}
+h3{font-family:var(--display);font-size:1.05rem;margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.muted{color:var(--mut)}.small{font-size:.88rem}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:700;min-height:46px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--deep);border:2px solid var(--deep)}
+.btn.dark{background:var(--deep)}
+.btn.danger{background:var(--r)}
+.btn.block{width:100%}
+label.f{display:block;font-weight:700;margin:12px 0 4px}
+input[type=text],input[type=password],input[type=datetime-local],textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;min-height:44px}
+textarea{min-height:60px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.err{background:#fdecea;border:1px solid #f3b4ad;color:#7a1414;border-radius:12px;padding:10px 12px;margin:10px 0}
+.okmsg{background:#e6f4ec;border:1px solid #a7d7b9;color:#14532d;border-radius:12px;padding:10px 12px;margin:10px 0}
+.hidden{display:none!important}
+label.row{flex-wrap:nowrap;align-items:flex-start}label.row input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0}
+ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
+code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:.9em}
+/* selector de color */
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pick button{border:2px solid transparent;border-radius:999px;padding:6px 12px;min-height:38px;font-size:.88rem;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:var(--soft)}
+.pick button .dot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.pick button[aria-pressed="true"]{border-color:var(--ink);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.rhead{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:.82rem;font-weight:700;border:1px solid rgba(0,0,0,.15)}
+details.locs{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+details.locs summary{cursor:pointer;font-weight:700;color:var(--deep);min-height:36px;display:flex;align-items:center}
+.loc{display:grid;grid-template-columns:1fr;gap:4px;padding:10px 0;border-bottom:1px solid var(--soft)}
+.loc:last-child{border-bottom:0}
+.loc .lname{display:flex;align-items:center;gap:8px;font-weight:700}
+.loc .pick{margin-top:2px}
+.loc .pick button{padding:4px 9px;min-height:32px;font-size:.8rem}
+.msgin{margin-top:8px}
+.changed{outline:3px solid #f4d03f;outline-offset:2px}
+/* vista previa */
+.pv{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;max-width:420px}
+.pv .ptop{padding:10px 12px;font-family:var(--display);font-weight:800;display:flex;align-items:center;gap:8px}
+.pv .pbar{padding:10px 12px;font-size:.95rem}
+.pv .pbar b{font-family:var(--display)}
+.pv .pbody{padding:12px;color:var(--mut);font-size:.85rem}
+/* resumen */
+.sum{display:flex;flex-wrap:wrap;gap:6px}
+.stickybar{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08);padding:10px 0;margin-top:20px;z-index:5}
+.stickybar .wrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stickybar .sp{flex:1;min-width:140px}
+.hist li{margin:8px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.modal .panel{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px;max-height:90vh;overflow:auto}
+@media(min-width:700px){.modal{align-items:center}.modal .panel{border-radius:20px}}
+.chg li{margin:6px 0}
+.warnbox{background:#fff5f5;border:2px solid var(--r);border-radius:12px;padding:10px 12px;margin:10px 0}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:480px){.quick{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0f3a4a"/><path d="M108 104 C160 190 206 240 256 282" fill="none" stroke="#7fd0ea" stroke-width="46" stroke-linecap="round"/><path d="M404 104 C352 190 306 240 256 282" fill="none" stroke="#ffb08c" stroke-width="46" stroke-linecap="round"/><path d="M256 282 C256 346 300 392 404 412" fill="none" stroke="#ffffff" stroke-width="58" stroke-linecap="round"/><circle cx="256" cy="282" r="20" fill="#e2571c"/></svg>
+  <div><b>Panel de alertas</b><small>Alerta Confluencia · solo administradores</small></div>
+  <span class="sp"></span>
+  <button class="hbtn hidden" id="logout">Salir</button>
+</div></header>
+
+<main class="wrap" id="main"></main>
+<div class="stickybar hidden" id="bar"><div class="wrap">
+  <span class="sp" id="barTxt"></span>
+  <button class="btn ghost" id="discard">Descartar</button>
+  <button class="btn" id="publish">Revisar y publicar</button>
+</div></div>
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true"><div class="panel" id="mpanel"></div></div>
+
+<script>
+(function(){
+"use strict";
+var REG=[["Norte","norte",[["Chos Malal","chos-malal"],["Andacollo","andacollo"],["Huinganco","huinganco"],["Las Ovejas","las-ovejas"],["Varvarco","varvarco"],["Tricao Malal","tricao-malal"],["Taquimilán","taquimilan"],["Buta Ranquil","buta-ranquil"],["Barrancas","barrancas"]]],["Centro y Agrio","centro-y-agrio",[["Las Lajas","las-lajas"],["Loncopué","loncopue"],["Bajada del Agrio","bajada-del-agrio"],["Chorriaca","chorriaca"],["Caviahue - Copahue","caviahue-copahue"],["Zapala","zapala"],["Mariano Moreno","mariano-moreno"],["Cutral Co","cutral-co"],["Plaza Huincul","plaza-huincul"]]],["Vaca Muerta","vaca-muerta",[["Rincón de los Sauces","rincon-de-los-sauces"],["Añelo","anelo"],["Sauzal Bonito","sauzal-bonito"]]],["Confluencia y Alto Valle","confluencia-y-alto-valle",[["Neuquén capital","neuquen-capital"],["Plottier","plottier"],["Senillosa","senillosa"],["Centenario","centenario"],["Vista Alegre","vista-alegre"],["San Patricio del Chañar","san-patricio-del-chanar"]]],["Limay y embalses","limay-y-embalses",[["Villa El Chocón","villa-el-chocon"],["Picún Leufú","picun-leufu"],["Piedra del Águila","piedra-del-aguila"]]],["Alto Valle de Río Negro","alto-valle-de-rio-negro",[["Cipolletti","cipolletti"],["Cinco Saltos","cinco-saltos"],["Campo Grande · Villa Manzano","campo-grande-villa-manzano"],["Contralmirante Cordero · Barda del Medio","contralmirante-cordero-barda-del-medio"],["Fernández Oro","fernandez-oro"],["Allen","allen"],["General Roca","general-roca"],["Cervantes","cervantes"],["Mainqué","mainque"],["Ingeniero Huergo","ingeniero-huergo"],["General Enrique Godoy","general-enrique-godoy"],["Villa Regina","villa-regina"],["Chichinales","chichinales"],["Valle Azul","valle-azul"],["Catriel","catriel"]]],["Cordillera","cordillera",[["Aluminé","alumine"],["Villa Pehuenia - Moquehue","villa-pehuenia-moquehue"],["Junín de los Andes","junin-de-los-andes"],["San Martín de los Andes","san-martin-de-los-andes"],["Villa La Angostura","villa-la-angostura"],["Villa Traful","villa-traful"]]]];
+var COL={normal:["#e7eef0","Sin alerta","#14232a"],meteorologica:["#33c3dc","Meteorológica","#06323b"],blanca:["#ffffff","Blanca","#0f3a4a"],verde:["#2fae4e","Verde","#ffffff"],amarilla:["#f4d03f","Amarilla","#3a2f00"],roja:["#d62828","Roja","#ffffff"],evacuacion:["#7a0f0f","Orden de evacuación","#ffffff"]};
+var ORD=["normal","meteorologica","blanca","verde","amarilla","roja","evacuacion"];
+var BANNER={meteorologica:"ALERTA METEOROLÓGICA",blanca:"ALERTA BLANCA",verde:"ALERTA VERDE",amarilla:"ALERTA AMARILLA",roja:"ALERTA ROJA",evacuacion:"ORDEN DE EVACUACIÓN"};
+var DEF_REPO="climamundial/alerta-confluencia";
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function slug(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");}
+function norm(k){if(k==null||k==="")return "";k=slug(k);var m={met:"meteorologica",bla:"blanca",ver:"verde",ama:"amarilla",roj:"roja",e:"evacuacion","orden-de-evacuacion":"evacuacion"};k=m[k]||k;return COL[k]?k:"normal";}
+function store(){try{return localStorage.getItem("acadm-remember")==="1"?localStorage:sessionStorage;}catch(e){return null;}}
+function getTok(){try{return localStorage.getItem("acadm-tok")||sessionStorage.getItem("acadm-tok")||"";}catch(e){return "";}}
+function getRepo(){try{return localStorage.getItem("acadm-repo")||DEF_REPO;}catch(e){return DEF_REPO;}}
+
+var G={tok:getTok(),repo:getRepo(),branch:"main",sha:null,orig:null,cur:null,hist:[],live:null,user:""};
+
+/* ---------- GitHub ---------- */
+function api(path,opt){opt=opt||{};
+  return fetch("https://api.github.com"+path,{method:opt.method||"GET",cache:"no-store",headers:Object.assign({"Authorization":"Bearer "+G.tok,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},opt.body?{"Content-Type":"application/json"}:{}),body:opt.body?JSON.stringify(opt.body):undefined})
+  .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null;}catch(e){}if(!r.ok){var er=new Error((j&&j.message)||("Error "+r.status));er.status=r.status;throw er;}return j;});});}
+function b64enc(s){return btoa(unescape(encodeURIComponent(s)));}
+function b64dec(s){return decodeURIComponent(escape(atob(String(s).replace(/\s/g,""))));}
+function liveURL(){var p=G.repo.split("/");return "https://"+p[0].toLowerCase()+".github.io/"+p[1]+"/";}
+
+/* ---------- Modelo ---------- */
+function blank(){var m={general:{color:"normal",mensaje:""},regiones:{},localidades:{},vence:"",simulacro:false};REG.forEach(function(g){m.regiones[g[1]]={color:"",mensaje:""};});return m;}
+function ent(v,isTop){if(v==null||v==="")return {color:isTop?"normal":"",mensaje:""};if(typeof v==="object")return {color:norm(v.color)||(isTop?"normal":""),mensaje:String(v.mensaje||"")};return {color:norm(v)||(isTop?"normal":""),mensaje:""};}
+function fromJSON(d){var m=blank();if(!d)return m;
+  m.general=ent(d.general,true);if(d.mensaje&&!m.general.mensaje)m.general.mensaje=String(d.mensaje);
+  REG.forEach(function(g){m.regiones[g[1]]=ent(d.regiones&&d.regiones[g[1]],false);
+    g[2].forEach(function(l){var v=d.localidades&&d.localidades[l[1]];if(v!=null&&v!=="")m.localidades[l[1]]=ent(v,false);});});
+  m.vence=d.vence?String(d.vence):"";m.simulacro=!!d.simulacro;m.actualizado=d.actualizado||"";return m;}
+function out(e){return e.mensaje?{color:e.color,mensaje:e.mensaje}:e.color;}
+function toJSON(m,stamp){var d={"_instrucciones":"Este archivo se edita desde el Panel de alertas (admin.html). Colores: normal, meteorologica, blanca, verde, amarilla, roja, evacuacion. \"\" = igual que el nivel de arriba. localidades manda sobre regiones, regiones manda sobre general.",
+  actualizado:stamp,vence:m.vence||"",simulacro:!!m.simulacro,general:out(m.general),regiones:{},localidades:{},mensaje:""};
+  REG.forEach(function(g){var r=m.regiones[g[1]];d.regiones[g[1]]=r.color?out(r):"";g[2].forEach(function(l){var e=m.localidades[l[1]];if(e&&e.color)d.localidades[l[1]]=out(e);});});
+  return d;}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function eff(m,rs,ls){var e=m.localidades[ls];if(e&&e.color)return {c:e.color,msg:e.mensaje,src:"loc"};var r=m.regiones[rs];if(r&&r.color)return {c:r.color,msg:r.mensaje,src:"reg"};return {c:m.general.color||"normal",msg:m.general.mensaje,src:"gen"};}
+function expired(m){return m.vence&&Date.parse(m.vence)<Date.now();}
+function stamp(){var d=new Date();try{return d.toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).replace(",","");}catch(e){return d.toISOString();}}
+function venceToInput(v){if(!v)return "";var t=Date.parse(v);if(isNaN(t))return "";var d=new Date(t-3*3600e3);return d.toISOString().slice(0,16);}
+function inputToVence(v){return v?v+":00-03:00":"";}
+
+/* ---------- Diferencias ---------- */
+function changes(){var a=G.orig,b=G.cur,ch=[];if(!a||!b)return ch;
+  function same(x,y){x=x||{color:"",mensaje:""};y=y||{color:"",mensaje:""};return x.color===y.color&&(x.mensaje||"")===(y.mensaje||"");}
+  if(!same(a.general,b.general))ch.push({w:"Toda la zona",from:a.general.color,to:b.general.color,msg:b.general.mensaje});
+  REG.forEach(function(g){if(!same(a.regiones[g[1]],b.regiones[g[1]]))ch.push({w:"Región "+g[0],from:a.regiones[g[1]].color,to:b.regiones[g[1]].color,msg:b.regiones[g[1]].mensaje});
+    g[2].forEach(function(l){if(!same(a.localidades[l[1]],b.localidades[l[1]])){var x=a.localidades[l[1]]||{},y=b.localidades[l[1]]||{};ch.push({w:l[0],from:x.color||"",to:y.color||"",msg:y.mensaje});}});});
+  if((a.vence||"")!==(b.vence||""))ch.push({w:"Vencimiento",txt:b.vence?"vence "+fmtV(b.vence):"sin vencimiento"});
+  if(!!a.simulacro!==!!b.simulacro)ch.push({w:"Modo",txt:b.simulacro?"SIMULACRO (la app lo marca como simulacro)":"alerta real (sin marca de simulacro)"});
+  return ch;}
+function fmtV(v){var t=Date.parse(v);if(isNaN(t))return v;try{return new Date(t).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",dateStyle:"short",timeStyle:"short"});}catch(e){return v;}}
+function cname(k,inh){if(!k)return inh||"Igual que arriba";return COL[k][1];}
+function chip(k,txt){var c=COL[k||"normal"];return '<span class="chip" style="background:'+c[0]+';color:'+c[2]+'">'+esc(txt||c[1])+'</span>';}
+
+/* ---------- Vistas ---------- */
+function viewLogin(msg){
+  $("logout").classList.add("hidden");$("bar").classList.add("hidden");
+  $("main").innerHTML='<h2>Conectar el panel</h2>'+(msg?'<div class="err">'+esc(msg)+'</div>':'')+
+  '<div class="card"><p>Este panel cambia el color de alerta que ven todas las personas que usan Alerta Confluencia. Para usarlo necesitás una <b>llave de GitHub</b> (token) con permiso sobre el repositorio de la app. La llave queda solo en este dispositivo.</p>'+
+  '<label class="f" for="tok">Llave de GitHub (token)</label><input type="password" id="tok" autocomplete="off" placeholder="github_pat_…" value="">'+
+  '<label class="row small" style="margin-top:10px;gap:8px"><input type="checkbox" id="rem"> Recordar en este dispositivo (no lo marques en una computadora compartida)</label>'+
+  '<details style="margin-top:10px"><summary class="small">Repositorio (avanzado)</summary><label class="f" for="repo">Usuario/repositorio</label><input type="text" id="repo" value="'+esc(G.repo)+'"></details>'+
+  '<button class="btn block" id="connect" style="margin-top:14px">Conectar</button></div>'+
+  '<div class="card"><h3>Cómo crear la llave (una sola vez)</h3><ol class="how">'+
+  '<li>Entrá a GitHub con la cuenta dueña del repositorio y abrí <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear token (fine-grained)</a>.</li>'+
+  '<li><b>Token name:</b> <code>Panel de alertas</code>. <b>Expiration:</b> 90 días (o la fecha de fin de la temporada).</li>'+
+  '<li><b>Repository access:</b> «Only select repositories» y elegí <code>alerta-confluencia</code>.</li>'+
+  '<li><b>Permissions → Repository permissions → Contents:</b> «Read and write». Nada más.</li>'+
+  '<li>Tocá <b>Generate token</b>, copiá la llave y pegala acá.</li></ol>'+
+  '<p class="small muted">Esa llave solo puede tocar los archivos de este repositorio. Si la perdés o alguien la ve, borrala en GitHub y creá otra. Para sumar otro administrador, invitalo como colaborador del repositorio y que cree su propia llave.</p></div>';
+  $("tok").value=G.tok||"";
+  $("connect").onclick=function(){var t=$("tok").value.trim(),rp=($("repo").value||DEF_REPO).trim().replace(/^https?:\/\/github\.com\//,"").replace(/\/$/,"");if(!t){$("tok").focus();return;}
+    G.tok=t;G.repo=rp;try{localStorage.removeItem("acadm-tok");sessionStorage.removeItem("acadm-tok");localStorage.setItem("acadm-remember",$("rem").checked?"1":"0");localStorage.setItem("acadm-repo",rp);(store()||sessionStorage).setItem("acadm-tok",t);}catch(e){}
+    connect();};
+}
+function connect(){
+  $("main").innerHTML='<p class="muted" style="margin:30px 0">Conectando con GitHub…</p>';
+  api("/repos/"+G.repo).then(function(r){
+    if(!r.permissions||!r.permissions.push)throw new Error("La llave funciona pero no tiene permiso para escribir en "+G.repo+". Revisá que «Contents» esté en «Read and write».");
+    G.branch=r.default_branch||"main";
+    return api("/user").then(function(u){G.user=u&&u.login||"";},function(){});
+  }).then(load).catch(function(e){
+    var m=e.status===401?"La llave no es válida o venció. Creá una nueva.":e.status===404?"No encontramos el repositorio "+G.repo+" con esa llave. Revisá el nombre y que la llave tenga acceso a ese repositorio.":(e.message||"No se pudo conectar.");
+    if(e.message==="Failed to fetch")m="No hay conexión con GitHub. Revisá internet y probá de nuevo.";
+    viewLogin(m);});
+}
+function load(){
+  return api("/repos/"+G.repo+"/contents/alerta.json?ref="+encodeURIComponent(G.branch)).then(function(f){G.sha=f.sha;var d=null;try{d=JSON.parse(b64dec(f.content));}catch(e){throw new Error("El archivo alerta.json tiene un error de formato. Al publicar desde el panel se corrige.");}return d;},function(e){if(e.status===404){G.sha=null;return null;}throw e;})
+  .then(function(d){G.orig=fromJSON(d);G.cur=clone(G.orig);loadHist();render();})
+  .catch(function(e){if(/formato/.test(e.message)){G.orig=blank();G.cur=clone(G.orig);render();showErr(e.message);}else viewLogin(e.message);});
+}
+function loadHist(){api("/repos/"+G.repo+"/commits?path=alerta.json&per_page=8&sha="+encodeURIComponent(G.branch)).then(function(h){G.hist=h||[];var el=$("hist");if(el)el.innerHTML=histHTML();}).catch(function(){});}
+function histHTML(){if(!G.hist.length)return '<p class="small muted">Todavía no hay cambios registrados.</p>';
+  return '<ul class="hist">'+G.hist.map(function(c){var a=(c.author&&c.author.login)||(c.commit.author&&c.commit.author.name)||"";return '<li><b>'+esc(fmtV(c.commit.author.date))+'</b> · '+esc(a)+'<br><span class="small">'+esc(c.commit.message.split("\n")[0])+'</span> <a class="small" href="'+esc(c.html_url)+'" target="_blank" rel="noopener">ver</a></li>';}).join("")+'</ul>';}
+function showErr(m){var el=$("msgs");if(el)el.innerHTML='<div class="err">'+esc(m)+'</div>';}
+function showOk(m){var el=$("msgs");if(el)el.innerHTML='<div class="okmsg">'+m+'</div>';}
+
+function pickHTML(path,val,inheritLabel){
+  var h='<div class="pick" role="group">';
+  if(inheritLabel!=null)h+='<button data-p="'+path+'" data-v="" aria-pressed="'+(!val)+'"><span class="dot" style="background:repeating-linear-gradient(45deg,#ccd5d8 0 3px,#fff 3px 6px)"></span>'+esc(inheritLabel)+'</button>';
+  ORD.forEach(function(k){h+='<button data-p="'+path+'" data-v="'+k+'" aria-pressed="'+(val===k)+'"><span class="dot" style="background:'+COL[k][0]+'"></span>'+COL[k][1]+'</button>';});
+  return h+'</div>';}
+function getE(path){var p=path.split(":");if(p[0]==="g")return G.cur.general;if(p[0]==="r")return G.cur.regiones[p[1]];G.cur.localidades[p[1]]=G.cur.localidades[p[1]]||{color:"",mensaje:""};return G.cur.localidades[p[1]];}
+function render(){
+  var m=G.cur,y=window.scrollY,openSet={};document.querySelectorAll("details.locs[open]").forEach(function(d){openSet[d.getAttribute("data-r")]=1;});
+  $("logout").classList.remove("hidden");
+  var h='<div id="msgs"></div>';
+  // estado actual publicado
+  h+='<h2>Lo que ven hoy los celulares</h2><div class="card">'+statusHTML(G.orig)+'<p class="small muted" style="margin:10px 0 0">Última actualización: '+esc(G.orig.actualizado||"—")+(G.orig.simulacro?' · <b>modo simulacro</b>':'')+(G.orig.vence?' · vence '+esc(fmtV(G.orig.vence))+(expired(G.orig)?' (ya venció: la app muestra «sin alerta»)':''):'')+'</p>'+
+     '<div class="row" style="margin-top:10px"><a class="btn ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="'+esc(liveURL())+'" target="_blank" rel="noopener">Abrir la app ↗</a><button class="btn ghost" id="reload">Actualizar</button></div></div>';
+  // acciones rápidas
+  h+='<h2>Acciones rápidas</h2><div class="quick"><button class="btn dark" id="qNormal">Volver todo a «Sin alerta»</button><button class="btn ghost" id="qReset">Deshacer lo que no publiqué</button></div>';
+  // general
+  h+='<h2>Toda la zona</h2><div class="card'+(chg("g")?' changed':'')+'"><div class="rhead"><h3>Neuquén y Alto Valle de Río Negro</h3>'+chip(m.general.color)+'</div><p class="small muted" style="margin:4px 0 0">Vale para todas las localidades que no tengan un color propio en su región o localidad.</p>'+pickHTML("g",m.general.color,null)+
+     '<input class="msgin" type="text" data-m="g" maxlength="160" placeholder="Mensaje opcional (ej.: Seguí las indicaciones de Defensa Civil)" value="'+esc(m.general.mensaje)+'"></div>';
+  // regiones
+  h+='<h2>Por región y localidad</h2><p class="small muted" style="margin-top:-4px">La localidad manda sobre la región, y la región manda sobre toda la zona.</p>';
+  REG.forEach(function(g){var r=m.regiones[g[1]],rc=r.color||m.general.color,nset=g[2].filter(function(l){var e=m.localidades[l[1]];return e&&e.color;}).length;
+    h+='<div class="card'+(chg("r:"+g[1])?' changed':'')+'"><div class="rhead"><h3>'+esc(g[0])+'</h3>'+chip(rc,(r.color?"":"Igual que la zona: ")+COL[rc][1])+'</div>'+pickHTML("r:"+g[1],r.color,"Igual que toda la zona")+
+      (r.color?'<input class="msgin" type="text" data-m="r:'+g[1]+'" maxlength="160" placeholder="Mensaje opcional para esta región" value="'+esc(r.mensaje)+'">':'')+
+      '<details class="locs" data-r="'+g[1]+'"'+(openSet[g[1]]||nset?' open':'')+'><summary>'+g[2].length+' localidades'+(nset?' · '+nset+' con color propio':'')+'</summary>';
+    g[2].forEach(function(l){var e=m.localidades[l[1]]||{color:"",mensaje:""},ef=eff(m,g[1],l[1]);
+      h+='<div class="loc'+(chg("l:"+l[1])?' changed':'')+'"><div class="lname"><span class="dot" style="width:14px;height:14px;border-radius:50%;background:'+COL[ef.c][0]+';box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)"></span>'+esc(l[0])+' <span class="small muted" style="font-weight:400">· ve: '+COL[ef.c][1]+'</span></div>'+pickHTML("l:"+l[1],e.color,"Igual que la región")+
+        (e.color?'<input class="msgin" type="text" data-m="l:'+l[1]+'" maxlength="160" placeholder="Mensaje opcional para '+esc(l[0])+'" value="'+esc(e.mensaje)+'">':'')+'</div>';});
+    h+='</details></div>';});
+  // opciones
+  h+='<h2>Opciones</h2><div class="card'+((G.orig.vence||"")!==(m.vence||"")||!!G.orig.simulacro!==!!m.simulacro?' changed':'')+'">'+
+     '<label class="row" style="gap:8px;font-weight:700"><input type="checkbox" id="sim"'+(m.simulacro?' checked':'')+'> Es un simulacro</label><p class="small muted" style="margin:2px 0 10px">La app muestra «SIMULACRO» delante del color, para que nadie lo confunda con una alerta real.</p>'+
+     '<label class="f" for="vence">Vence (opcional)</label><input type="datetime-local" id="vence" value="'+esc(venceToInput(m.vence))+'"><p class="small muted" style="margin:4px 0 0">Hora de Argentina. Pasada esa hora, todas las apps vuelven a «sin alerta» aunque no publiques nada. Útil para simulacros.</p>'+
+     (m.vence?'<button class="btn ghost" id="noVence" style="margin-top:8px">Quitar vencimiento</button>':'')+'</div>';
+  // vista previa
+  h+='<h2>Vista previa</h2><div class="card"><label class="f" for="pvLoc" style="margin-top:0">Cómo lo ve una familia de…</label><select id="pvLoc">'+REG.map(function(g){return '<optgroup label="'+esc(g[0])+'">'+g[2].map(function(l){return '<option value="'+g[1]+'|'+l[1]+'|'+esc(l[0])+'"'+(G.pv===g[1]+'|'+l[1]+'|'+l[0]?' selected':'')+'>'+esc(l[0])+'</option>';}).join("")+'</optgroup>';}).join("")+'</select><div id="pv" style="margin-top:12px"></div></div>';
+  // historial
+  h+='<h2>Últimos cambios</h2><div class="card" id="hist">'+histHTML()+'</div>';
+  h+='<p class="small muted" style="margin:24px 0">Conectado a <b>'+esc(G.repo)+'</b>'+(G.user?' como <b>'+esc(G.user)+'</b>':'')+'. El color de la app es un apoyo: cargá solo alertas emitidas por la AIC, el SMN, la empresa de la represa o Defensa Civil.</p>';
+  $("main").innerHTML=h;
+  if(!G.pv){var o=$("pvLoc").value;G.pv=o;}
+  preview();bar();window.scrollTo(0,y);
+}
+function statusHTML(m){var active=[];
+  if(expired(m))return '<p><b>Sin alerta en ninguna localidad</b> (el vencimiento ya pasó).</p>';
+  REG.forEach(function(g){g[2].forEach(function(l){var e=eff(m,g[1],l[1]);if(e.c!=="normal")active.push([l[0],e.c]);});});
+  if(!active.length)return '<p style="margin:0"><b>Sin alerta en ninguna localidad.</b></p>';
+  var by={};active.forEach(function(a){(by[a[1]]=by[a[1]]||[]).push(a[0]);});
+  return ORD.slice().reverse().filter(function(k){return by[k];}).map(function(k){return '<div style="margin:6px 0">'+chip(k)+' <span class="small">'+(by[k].length>8?by[k].length+' localidades':esc(by[k].join(", ")))+'</span></div>';}).join("");}
+function chg(path){var a=G.orig,b=G.cur,p=path.split(":");function s(x,y){x=x||{color:"",mensaje:""};y=y||{color:"",mensaje:""};return x.color===y.color&&(x.mensaje||"")===(y.mensaje||"");}
+  if(p[0]==="g")return !s(a.general,b.general);if(p[0]==="r")return !s(a.regiones[p[1]],b.regiones[p[1]]);return !s(a.localidades[p[1]],b.localidades[p[1]]&&b.localidades[p[1]].color?b.localidades[p[1]]:null);}
+function preview(){var v=($("pvLoc").value||"").split("|"),m=G.cur,e=expired(m)?{c:"normal"}:eff(m,v[0],v[1]),c=COL[e.c],where=e.src==="loc"?v[2]:e.src==="reg"?REG.filter(function(g){return g[1]===v[0];})[0][0]:"Neuquén y Río Negro";
+  var light=e.c==="blanca"||e.c==="amarilla"||e.c==="meteorologica",top=e.c==="normal"?"#0f3a4a":c[0],fg=e.c==="normal"?"#fff":c[2];
+  var h='<div class="pv"><div class="ptop" style="background:'+top+';color:'+fg+'">Alerta Confluencia</div>';
+  if(e.c!=="normal")h+='<div class="pbar" style="background:'+c[0]+';color:'+c[2]+'"><b>'+(m.simulacro?'SIMULACRO · ':'')+BANNER[e.c]+'</b> en '+esc(where)+(e.msg?'<br>'+esc(e.msg):'')+'</div>';
+  h+='<div class="pbody">'+(e.c==="normal"?'Sin franja de alerta: la app se ve como siempre.':(e.c==="roja"||e.c==="evacuacion"?'Además se abre una ventana grande con el primer paso a seguir y el celular vibra.':'La barra superior y el logo toman este color.'))+'</div></div>';
+  $("pv").innerHTML=h;}
+function bar(){var n=changes().length;$("bar").classList.toggle("hidden",!n);$("barTxt").textContent=n+(n===1?" cambio sin publicar":" cambios sin publicar");}
+
+/* ---------- Eventos ---------- */
+document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+  if(b.hasAttribute("data-p")){var en=getE(b.getAttribute("data-p"));en.color=b.getAttribute("data-v");if(!en.color)en.mensaje="";render();return;}
+  if(b.id==="logout"){try{localStorage.removeItem("acadm-tok");sessionStorage.removeItem("acadm-tok");}catch(err){}G.tok="";viewLogin();return;}
+  if(b.id==="reload"){if(changes().length&&!confirm("Tenés cambios sin publicar. ¿Descartarlos y traer lo publicado?"))return;load();return;}
+  if(b.id==="qNormal"){G.cur.general={color:"normal",mensaje:""};REG.forEach(function(g){G.cur.regiones[g[1]]={color:"",mensaje:""};});G.cur.localidades={};render();openPublish();return;}
+  if(b.id==="qReset"||b.id==="discard"){G.cur=clone(G.orig);render();return;}
+  if(b.id==="noVence"){G.cur.vence="";render();return;}
+  if(b.id==="publish"){openPublish();return;}
+  if(b.id==="mClose"){$("modal").classList.add("hidden");return;}
+  if(b.id==="mGo"){doPublish();return;}
+});
+document.addEventListener("input",function(e){var t=e.target;
+  if(t.hasAttribute&&t.hasAttribute("data-m")){getE(t.getAttribute("data-m")).mensaje=t.value;bar();if(t.getAttribute("data-m")!=null)preview();return;}
+  if(t.id==="vence"){G.cur.vence=inputToVence(t.value);bar();preview();return;}
+});
+document.addEventListener("change",function(e){var t=e.target;
+  if(t.id==="sim"){G.cur.simulacro=t.checked;render();return;}
+  if(t.id==="pvLoc"){G.pv=t.value;preview();return;}
+  if(t.id==="vence"){render();}
+  if(t.id==="mConf"){$("mGo").disabled=!t.checked;}
+});
+$("modal").addEventListener("click",function(e){if(e.target===this)this.classList.add("hidden");});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")$("modal").classList.add("hidden");});
+window.addEventListener("beforeunload",function(e){if(G.cur&&changes().length){e.preventDefault();e.returnValue="";}});
+
+function openPublish(){var ch=changes();
+  if(!ch.length){showErr("No hay cambios para publicar.");window.scrollTo(0,0);return;}
+  var grave=ch.some(function(c){return c.to==="roja"||c.to==="evacuacion";})&&!G.cur.simulacro;
+  var h='<h2 style="margin-top:0">Publicar '+ch.length+(ch.length===1?' cambio':' cambios')+'</h2><ul class="chg">'+ch.map(function(c){return '<li><b>'+esc(c.w)+':</b> '+(c.txt?esc(c.txt):(c.from?chip(c.from):chip("normal",cname("")))+' → '+(c.to?chip(c.to):chip("normal",c.w==="Toda la zona"?"Sin alerta":"Igual que arriba"))+(c.msg?' <span class="small muted">«'+esc(c.msg)+'»</span>':''))+'</li>';}).join("")+'</ul>'+
+    (G.cur.simulacro?'<p class="okmsg">Se publica como <b>SIMULACRO</b>.</p>':'')+
+    (grave?'<div class="warnbox"><b>Atención: esto activa la ventana de evacuación en los celulares de esas localidades.</b><label class="row small" style="gap:8px;margin-top:8px"><input type="checkbox" id="mConf"> Confirmo que la alerta fue emitida por la autoridad (AIC, empresa de la represa o Defensa Civil).</label></div>':'')+
+    '<label class="f" for="mNote">Nota para el historial (opcional)</label><input type="text" id="mNote" maxlength="120" placeholder="Ej.: Parte AIC 14:00 h">'+
+    '<div id="mMsg"></div><div class="row" style="margin-top:14px"><button class="btn ghost" id="mClose">Volver</button><button class="btn'+(grave?' danger':'')+'" id="mGo" style="flex:1"'+(grave?' disabled':'')+'>Publicar ahora</button></div>';
+  $("mpanel").innerHTML=h;$("modal").classList.remove("hidden");}
+function commitMsg(ch){var parts=ch.map(function(c){return c.txt?c.w+": "+c.txt:c.w+" → "+(c.to?COL[c.to][1].toLowerCase():"igual que arriba");});var s="Alerta: "+parts.join("; ");if(s.length>180)s=s.slice(0,177)+"…";var n=($("mNote")&&$("mNote").value.trim())||"";return s+(n?"\n\n"+n:"")+(G.cur.simulacro?"\n\n[simulacro]":"");}
+function doPublish(){var ch=changes(),st=stamp(),d=toJSON(G.cur,st),body={message:commitMsg(ch),content:b64enc(JSON.stringify(d,null,2)+"\n"),branch:G.branch};if(G.sha)body.sha=G.sha;
+  $("mGo").disabled=true;$("mGo").textContent="Publicando…";
+  api("/repos/"+G.repo+"/contents/alerta.json",{method:"PUT",body:body}).then(function(r){
+    G.sha=r.content.sha;G.cur.actualizado=st;G.orig=clone(G.cur);$("modal").classList.add("hidden");render();window.scrollTo(0,0);
+    showOk('<b>Publicado.</b> <span id="liveSt">GitHub está poniendo el cambio en línea (suele tardar 1 a 2 minutos)…</span>');loadHist();watchLive(st);
+  }).catch(function(e){var m=e.status===409||e.status===422?"Otra persona cambió las alertas recién. Tocá «Actualizar», revisá y volvé a publicar.":e.status===401?"La llave venció. Salí y conectá con una llave nueva.":e.status===403?"La llave no tiene permiso de escritura (Contents: Read and write).":(e.message||"No se pudo publicar.");
+    $("mMsg").innerHTML='<div class="err">'+esc(m)+'</div>';$("mGo").disabled=false;$("mGo").textContent="Publicar ahora";});}
+function watchLive(st){var n=0;clearInterval(G.lt);G.lt=setInterval(function(){n++;
+  fetch(liveURL()+"alerta.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(d){if(d&&d.actualizado===st){clearInterval(G.lt);var el=$("liveSt");if(el)el.innerHTML='Ya está en línea. Las apps abiertas lo muestran en hasta 5 minutos y las que se abren ahora, al instante.';}}).catch(function(){});
+  if(n>36){clearInterval(G.lt);var el=$("liveSt");if(el)el.textContent="GitHub está tardando más de lo normal en publicar. Revisá en unos minutos con «Abrir la app».";}},5000);}
+
+if(G.tok)connect();else viewLogin();
+})();
+</script>
+</body>
+</html>

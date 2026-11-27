@@ -1,6 +1,6 @@
 /* Alerta Confluencia · service worker: funciona sin internet y revisa el color de alerta */
-var V = "ac-v3";
-var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icono-180.png", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png"];
+var V = "ac-v4";
+var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icono-180.png", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./icono-badge-96.png"];
 var ORD = ["normal", "met", "bla", "ver", "ama", "roj", "e"];
 var NOM = { met: "Alerta meteorológica", bla: "Alerta blanca", ver: "Alerta verde", ama: "Alerta amarilla", roj: "Alerta roja", e: "Orden de evacuación" };
 
@@ -65,4 +65,44 @@ self.addEventListener("notificationclick", function (e) {
     for (var i = 0; i < cs.length; i++) { if ("focus" in cs[i]) { cs[i].navigate(url); return cs[i].focus(); } }
     return self.clients.openWindow(url);
   }));
+});
+
+/* ---------- Avisos con la app cerrada (Web Push) ---------- */
+function vib(k) { var l = ORD.indexOf(k); return l >= 5 ? [400, 150, 400, 150, 600] : l === 4 ? [250, 120, 250] : l > 0 ? [250] : []; }
+self.addEventListener("push", function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "Alerta Confluencia", body: e.data ? e.data.text() : "" }; }
+  var k = ORD.indexOf(d.k) >= 0 ? d.k : "normal", l = ORD.indexOf(k);
+  var jobs = [self.registration.showNotification(d.title || "Alerta Confluencia", {
+    body: d.body || "", icon: "icono-192.png", badge: "icono-badge-96.png", tag: "alerta", renotify: true,
+    requireInteraction: l >= 5, vibrate: vib(k), silent: k === "normal", data: { url: d.url || "./" }
+  })];
+  if (self.navigator.setAppBadge) jobs.push((k === "normal" ? self.navigator.clearAppBadge() : self.navigator.setAppBadge()).catch(function () {}));
+  jobs.push(caches.open("ac-meta").then(function (c) {
+    return c.match("./__zona").then(function (m) { return m ? m.json() : {}; }).then(function (z) {
+      z.last = k; return c.put("./__zona", new Response(JSON.stringify(z), { headers: { "Content-Type": "application/json" } }));
+    });
+  }).catch(function () {}));
+  e.waitUntil(Promise.all(jobs));
+});
+function b64u2u8(x) { x = String(x).replace(/-/g, "+").replace(/_/g, "/"); while (x.length % 4) x += "="; var r = atob(x), u = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; }
+function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+self.addEventListener("pushsubscriptionchange", function (e) {
+  e.waitUntil(caches.open("ac-meta").then(function (c) {
+    return c.match("./__push").then(function (m) { return m ? m.json() : null; }).then(function (p) {
+      if (!p || !p.cfg) return;
+      var url = function (id) { return "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(p.cfg.projectId) + "/databases/(default)/documents/subs/" + id + "?key=" + encodeURIComponent(p.cfg.apiKey); };
+      return self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u2u8(p.cfg.vapidPublic) }).then(function (sub) {
+        var j = sub.toJSON();
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(j.endpoint)).then(function (h) {
+          var id = hex(h);
+          var body = { fields: { endpoint: { stringValue: j.endpoint }, p256dh: { stringValue: j.keys.p256dh }, auth: { stringValue: j.keys.auth }, loc: { stringValue: p.loc || "" }, reg: { stringValue: p.reg || "" }, ts: { integerValue: String(Date.now()) } } };
+          return fetch(url(id), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function () {
+            if (p.id && p.id !== id) fetch(url(p.id), { method: "DELETE" }).catch(function () {});
+            p.id = id; return c.put("./__push", new Response(JSON.stringify(p), { headers: { "Content-Type": "application/json" } }));
+          });
+        });
+      });
+    });
+  }).catch(function () {}));
 });

@@ -409,6 +409,9 @@ html[data-alerta="roj"] .alertbar,html[data-alerta="e"] .alertbar{font-size:1.02
 .isteps{margin:8px 0 12px;padding-left:22px}.isteps li{margin:8px 0;line-height:1.4}
 .ikey{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border:1px solid var(--line);border-radius:7px;background:var(--soft);font-weight:700;vertical-align:middle}
 .alsheet .panel{border-top:10px solid var(--r)}
+.instcard.on{border-color:var(--ok,#1f8a4c);background:#f0f9f3}
+.instcard .bell{width:52px;height:52px;flex:none;border-radius:13px;background:var(--deep);color:#fff;display:flex;align-items:center;justify-content:center}
+.instcard.on .bell{background:#1f8a4c}
 </style>
 </head>
 <body>
@@ -1098,6 +1101,7 @@ function render(){
   else h=renderHome();
   $("app").innerHTML=h;
   alKey="";alertApply();
+  if(PUSH.cfg)pushSync();
 }
 function setHash(h){try{if(location.hash!=="#"+h)history.replaceState(null,"","#"+h);}catch(e){}}
 function go(name,opts){
@@ -1893,6 +1897,8 @@ document.addEventListener("click",function(e){
   if(a("data-dial")){showDial(a("data-dial"),a("data-label"));return;}
   if(a("data-install")){e.preventDefault();doInstall();return;}
   if(a("data-avisos")){avisosOn();return;}
+  if(a("data-pushon")){pushOn();return;}
+  if(a("data-pushoff")){pushOff();return;}
   if(a("data-alertgo")){var ak=a("data-alertgo");closeSheets();alAck();if(LEVELS[ak]){S.emLevel=ak;save();}go("emergencia");return;}
   if(b.id==="closeInst"){closeSheets();return;}
   if(b.id==="alOk"){alAck();closeSheets();return;}
@@ -2068,9 +2074,10 @@ function isIOS(){var u=navigator.userAgent||"";return /iphone|ipad|ipod/i.test(u
 function isAndroid(){return /android/i.test(navigator.userAgent||"");}
 function instLink(){return EXT_URL+(S.setup?"#plan="+encodeURIComponent(backupCode())+"&instalar":"#instalar");}
 function miniLogo(){return '<span class="insticon" aria-hidden="true">'+iconSVG(alertNow().k)+'</span>';}
-function installCardHTML(){
+function installCardHTML(){return installOnlyHTML()+avisosCardHTML();}
+function installOnlyHTML(){
   if(isStandalone()){
-    if(window.Notification&&Notification.permission==="default")
+    if(false)
       return '<div class="instcard">'+miniLogo()+'<div><b>Aviso sobre el ícono</b><p class="small">Si tu celular lo permite, aparece un punto sobre el ícono de la app cuando hay una alerta en tu zona.</p><button class="btn block" data-avisos="1">Activar el aviso</button></div></div>';
     return '';}
   if(IN_CLAUDE)return '<div class="instcard">'+miniLogo()+'<div><b>Tené la app en tu pantalla de inicio</b><p class="small">Se abre con un toque, funciona sin internet y se pinta con el color de alerta de tu zona. Para agregarla, abrila en su página propia: tu plan viaja con vos.</p><a class="btn block" href="'+esc(instLink())+'" target="_blank" rel="noopener">Abrir para agregar ↗</a></div></div>';
@@ -2098,8 +2105,65 @@ function pwaStart(){
   var ati=document.querySelector('link[rel="apple-touch-icon"]');if(ati)ati.setAttribute("href","icono-180.png");
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(function(){if(window.Notification&&Notification.permission==="granted")swPeriodic();}).catch(function(){});}
 
-window.AC_TEST={get S(){return S;},set S(v){S=v;},view:view,render:render,total:total,tasksFor:tasksFor,buildPDF:buildPDF,summaryText:summaryText,LOCS:LOCS,openVideo:openVideo,alertNow:alertNow,alertApply:alertApply,slug:slug,openInstall:openInstall,ALS:function(){return ALS;},vid:function(){return {busy:vidBusy,size:vidBlob?vidBlob.size:null};}};
-load();if(!importFromHash())route();else{render();if(view.want==="video")setTimeout(openVideo,300);}idbStart();simCheck();setInterval(simCheck,10000);pwaStart();alertApply();alertFetch();setInterval(alertFetch,5*60*1000);document.addEventListener("visibilitychange",function(){if(!document.hidden)alertFetch();});if(view.want==="instalar")setTimeout(openInstall,300);window.addEventListener("hashchange",function(){if(location.hash==="#simulacro-prueba")simCheck();});
+/* ---------- Avisos con la app cerrada (Web Push + Firestore + GitHub Actions) ---------- */
+var PUSH={cfg:null,busy:false};
+try{PUSH.cfg=JSON.parse(localStorage.getItem("ac-push-cfg")||"null");}catch(err){}
+function b64u2u8(x){x=String(x).replace(/-/g,"+").replace(/_/g,"/");while(x.length%4)x+="=";var r=atob(x),u=new Uint8Array(r.length);for(var i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u;}
+function u82b64u(buf){var b=new Uint8Array(buf),t="";for(var i=0;i<b.length;i++)t+=String.fromCharCode(b[i]);return btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+function pushCan(){return !IN_CLAUDE&&location.protocol!=="file:"&&"serviceWorker" in navigator&&"PushManager" in window&&!!window.Notification&&!!(window.crypto&&crypto.subtle);}
+function pushState(){try{return JSON.parse(localStorage.getItem("ac-push")||"null");}catch(err){return null;}}
+function pushLoadCfg(){if(IN_CLAUDE||!window.fetch||location.protocol==="file:")return Promise.resolve(null);
+  return fetch("push-config.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(c){
+    if(c&&c.vapidPublic&&c.projectId&&c.apiKey){PUSH.cfg=c;try{localStorage.setItem("ac-push-cfg",JSON.stringify(c));}catch(err){}}
+    else if(c===null){PUSH.cfg=null;try{localStorage.removeItem("ac-push-cfg");}catch(err){}}
+    return PUSH.cfg;}).catch(function(){return PUSH.cfg;});}
+function fsURL(id){return "https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(PUSH.cfg.projectId)+"/databases/(default)/documents/subs/"+id+"?key="+encodeURIComponent(PUSH.cfg.apiKey);}
+function sha256hex(t){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(h){return Array.prototype.map.call(new Uint8Array(h),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");});}
+function pushSave(sub){var j=sub.toJSON(),l=LOCMAP[S.loc],loc=slug(S.loc),reg=l?slug(l.region):"";
+  return sha256hex(j.endpoint).then(function(id){
+    var st=pushState();
+    var body={fields:{endpoint:{stringValue:j.endpoint},p256dh:{stringValue:j.keys.p256dh},auth:{stringValue:j.keys.auth},loc:{stringValue:loc},reg:{stringValue:reg},ts:{integerValue:String(Date.now())}}};
+    return fetch(fsURL(id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){
+      if(!r.ok)throw new Error("fs "+r.status);
+      if(st&&st.id&&st.id!==id)fetch(fsURL(st.id),{method:"DELETE"}).catch(function(){});
+      try{localStorage.setItem("ac-push",JSON.stringify({id:id,loc:loc,key:PUSH.cfg.vapidPublic,at:Date.now()}));}catch(err){}
+      if("caches" in window)caches.open("ac-meta").then(function(c){return c.put("./__push",new Response(JSON.stringify({cfg:PUSH.cfg,id:id,loc:loc,reg:reg}),{headers:{"Content-Type":"application/json"}}));}).catch(function(){});
+      return id;});});}
+function pushSubscribe(){return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription().then(function(old){
+    var key=b64u2u8(PUSH.cfg.vapidPublic);
+    if(old){var ok=false;try{ok=old.options&&old.options.applicationServerKey&&u82b64u(old.options.applicationServerKey)===PUSH.cfg.vapidPublic;}catch(err){}
+      if(ok)return old;return old.unsubscribe().then(function(){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});});}
+    return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});});});}
+function pushOn(){
+  if(!pushCan()){toast("Este celular o navegador no permite avisos con la app cerrada.");return;}
+  if(!PUSH.cfg){toast("Los avisos todavía no están habilitados. Probá más tarde.");return;}
+  if(PUSH.busy)return;PUSH.busy=true;render();
+  Notification.requestPermission().then(function(p){
+    if(p!=="granted")throw new Error("perm");
+    return pushSubscribe().then(pushSave);
+  }).then(function(){PUSH.busy=false;swPeriodic();toast("Listo: te avisamos aunque la app esté cerrada.");render();})
+  .catch(function(e){PUSH.busy=false;render();
+    toast(e&&e.message==="perm"?"No se activaron los avisos: el celular no dio permiso.":"No pudimos activar los avisos. Revisá la conexión y probá de nuevo.");});}
+function pushOff(){var st=pushState();try{localStorage.removeItem("ac-push");}catch(err){}
+  if(st&&st.id&&PUSH.cfg)fetch(fsURL(st.id),{method:"DELETE"}).catch(function(){});
+  if("serviceWorker" in navigator)navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(s){if(s)s.unsubscribe();}).catch(function(){});
+  toast("Avisos desactivados.");render();}
+function pushSync(){var st=pushState();if(!st||!pushCan()||!PUSH.cfg||PUSH.busy)return;
+  if(Notification.permission!=="granted"){try{localStorage.removeItem("ac-push");}catch(err){}return;}
+  if(st.loc===slug(S.loc)&&st.key===PUSH.cfg.vapidPublic&&Date.now()-(st.at||0)<7*864e5)return;
+  PUSH.busy=true;pushSubscribe().then(pushSave).then(function(){PUSH.busy=false;},function(){PUSH.busy=false;});}
+function bellSVG(){return '<span class="bell" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>';}
+function avisosCardHTML(){
+  if(IN_CLAUDE||!PUSH.cfg)return "";
+  if(!pushCan())return "";
+  if(isIOS()&&!isStandalone())return "";
+  var st=pushState(),zona=S.loc||"toda la zona";
+  if(st&&Notification.permission==="granted")return '<div class="instcard on">'+bellSVG()+'<div><b>Avisos activados</b><p class="small">Si hay una alerta para '+esc(zona)+', te avisamos con sonido y vibración aunque la app esté cerrada.</p><button class="btn ghost" data-pushoff="1">Desactivar avisos</button></div></div>';
+  if(Notification.permission==="denied")return '<div class="instcard">'+bellSVG()+'<div><b>Avisos bloqueados</b><p class="small">Este celular tiene bloqueadas las notificaciones de la app. Para recibir alertas con la app cerrada, permitilas en los ajustes del navegador o del celular y volvé a esta pantalla.</p></div></div>';
+  return '<div class="instcard">'+bellSVG()+'<div><b>Recibí las alertas aunque la app esté cerrada</b><p class="small">Si hay una alerta para '+esc(zona)+', el celular suena y vibra. Solo te llegan avisos de alerta, nada más.</p><button class="btn block" data-pushon="1"'+(PUSH.busy?' disabled':'')+'>'+(PUSH.busy?'Activando…':'Activar avisos')+'</button></div></div>';}
+
+window.AC_TEST={get S(){return S;},set S(v){S=v;},view:view,render:render,total:total,tasksFor:tasksFor,buildPDF:buildPDF,summaryText:summaryText,LOCS:LOCS,openVideo:openVideo,alertNow:alertNow,alertApply:alertApply,slug:slug,openInstall:openInstall,pushState:pushState,PUSH:PUSH,ALS:function(){return ALS;},vid:function(){return {busy:vidBusy,size:vidBlob?vidBlob.size:null};}};
+load();if(!importFromHash())route();else{render();if(view.want==="video")setTimeout(openVideo,300);}idbStart();simCheck();setInterval(simCheck,10000);pwaStart();alertApply();alertFetch();pushLoadCfg().then(function(c){if(c&&(view.name==="portada"||view.name==="inicio"))render();pushSync();});setInterval(alertFetch,5*60*1000);document.addEventListener("visibilitychange",function(){if(!document.hidden)alertFetch();});if(view.want==="instalar")setTimeout(openInstall,300);window.addEventListener("hashchange",function(){if(location.hash==="#simulacro-prueba")simCheck();});
 if(window.claude&&typeof window.claude.use==="function"){
   window.claude.use("downloads").then(function(d){if(d)downloads=d;}).catch(function(){});
 }

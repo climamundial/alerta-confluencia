@@ -78,6 +78,10 @@ details.locs summary{cursor:pointer;font-weight:700;color:var(--deep);min-height
 @media(min-width:700px){.modal{align-items:center}.modal .panel{border-radius:20px}}
 .chg li{margin:6px 0}
 .warnbox{background:#fff5f5;border:2px solid var(--r);border-radius:12px;padding:10px 12px;margin:10px 0}
+.chk{list-style:none;padding:0;margin:8px 0}.chk li{display:flex;gap:10px;align-items:flex-start;margin:10px 0}.chk .st{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;background:var(--soft);color:var(--mut)}.chk .st.ok{background:#1f8a4c;color:#fff}.chk .st.no{background:#f4d03f;color:#3a2f00}
+.keybox{background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0;word-break:break-all;font-family:ui-monospace,monospace;font-size:.82rem}
+.copyrow{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
+pre.rules{background:var(--soft);border-radius:10px;padding:10px;font-size:.75rem;overflow:auto;max-height:220px}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:480px){.quick{grid-template-columns:1fr}}
 </style>
@@ -169,8 +173,8 @@ function viewLogin(msg){
   '<div class="card"><h3>Cómo crear la llave (una sola vez)</h3><ol class="how">'+
   '<li>Entrá a GitHub con la cuenta dueña del repositorio y abrí <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear token (fine-grained)</a>.</li>'+
   '<li><b>Token name:</b> <code>Panel de alertas</code>. <b>Expiration:</b> 90 días (o la fecha de fin de la temporada).</li>'+
-  '<li><b>Repository access:</b> «Only select repositories» y elegí <code>alerta-confluencia</code>.</li>'+
-  '<li><b>Permissions → Repository permissions → Contents:</b> «Read and write». Nada más.</li>'+
+  '<li><b>Repository access:</b> «Only select repositories» y elegí <code>alerta-confluencia</code>. No uses «Public repositories»: esa opción es solo de lectura.</li>'+
+  '<li><b>Permissions:</b> agregá <b>Contents</b> y cambiá su opción de «Read-only» a <b>«Read and write»</b> (viene en solo lectura). Nada más.</li>'+
   '<li>Tocá <b>Generate token</b>, copiá la llave y pegala acá.</li></ol>'+
   '<p class="small muted">Esa llave solo puede tocar los archivos de este repositorio. Si la perdés o alguien la ve, borrala en GitHub y creá otra. Para sumar otro administrador, invitalo como colaborador del repositorio y que cree su propia llave.</p></div>';
   $("tok").value=G.tok||"";
@@ -191,7 +195,7 @@ function connect(){
 }
 function load(){
   return api("/repos/"+G.repo+"/contents/alerta.json?ref="+encodeURIComponent(G.branch)).then(function(f){G.sha=f.sha;var d=null;try{d=JSON.parse(b64dec(f.content));}catch(e){throw new Error("El archivo alerta.json tiene un error de formato. Al publicar desde el panel se corrige.");}return d;},function(e){if(e.status===404){G.sha=null;return null;}throw e;})
-  .then(function(d){G.orig=fromJSON(d);G.cur=clone(G.orig);loadHist();render();})
+  .then(function(d){G.orig=fromJSON(d);G.cur=clone(G.orig);loadHist();loadPush();render();})
   .catch(function(e){if(/formato/.test(e.message)){G.orig=blank();G.cur=clone(G.orig);render();showErr(e.message);}else viewLogin(e.message);});
 }
 function loadHist(){api("/repos/"+G.repo+"/commits?path=alerta.json&per_page=8&sha="+encodeURIComponent(G.branch)).then(function(h){G.hist=h||[];var el=$("hist");if(el)el.innerHTML=histHTML();}).catch(function(){});}
@@ -235,6 +239,8 @@ function render(){
      (m.vence?'<button class="btn ghost" id="noVence" style="margin-top:8px">Quitar vencimiento</button>':'')+'</div>';
   // vista previa
   h+='<h2>Vista previa</h2><div class="card"><label class="f" for="pvLoc" style="margin-top:0">Cómo lo ve una familia de…</label><select id="pvLoc">'+REG.map(function(g){return '<optgroup label="'+esc(g[0])+'">'+g[2].map(function(l){return '<option value="'+g[1]+'|'+l[1]+'|'+esc(l[0])+'"'+(G.pv===g[1]+'|'+l[1]+'|'+l[0]?' selected':'')+'>'+esc(l[0])+'</option>';}).join("")+'</optgroup>';}).join("")+'</select><div id="pv" style="margin-top:12px"></div></div>';
+  // avisos
+  h+='<h2>Avisos con la app cerrada</h2><div class="card" id="pushBox">'+pushHTML()+'</div>';
   // historial
   h+='<h2>Últimos cambios</h2><div class="card" id="hist">'+histHTML()+'</div>';
   h+='<p class="small muted" style="margin:24px 0">Conectado a <b>'+esc(G.repo)+'</b>'+(G.user?' como <b>'+esc(G.user)+'</b>':'')+'. El color de la app es un apoyo: cargá solo alertas emitidas por la AIC, el SMN, la empresa de la represa o Defensa Civil.</p>';
@@ -293,17 +299,78 @@ function openPublish(){var ch=changes();
     '<label class="f" for="mNote">Nota para el historial (opcional)</label><input type="text" id="mNote" maxlength="120" placeholder="Ej.: Parte AIC 14:00 h">'+
     '<div id="mMsg"></div><div class="row" style="margin-top:14px"><button class="btn ghost" id="mClose">Volver</button><button class="btn'+(grave?' danger':'')+'" id="mGo" style="flex:1"'+(grave?' disabled':'')+'>Publicar ahora</button></div>';
   $("mpanel").innerHTML=h;$("modal").classList.remove("hidden");}
+function fix403HTML(gm){return '<div class="err"><b>GitHub no deja escribir con esta llave.</b> No se perdió nada: arreglá la llave y volvé a tocar «Publicar ahora».<ol class="how"><li>Abrí <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">tus llaves de GitHub</a> y tocá la llave del panel.</li><li>En <b>Repository access</b> tiene que estar «Only select repositories» con <code>alerta-confluencia</code> (no «Public repositories», que es solo lectura).</li><li>En <b>Permissions</b>, al lado de <b>Contents</b>, cambiá «Read-only» por <b>«Read and write»</b>.</li><li>Guardá los cambios. La llave sigue siendo la misma: no hace falta pegarla de nuevo.</li></ol><span class="small">Mensaje de GitHub: '+esc(gm||"")+'</span></div>';}
 function commitMsg(ch){var parts=ch.map(function(c){return c.txt?c.w+": "+c.txt:c.w+" → "+(c.to?COL[c.to][1].toLowerCase():"igual que arriba");});var s="Alerta: "+parts.join("; ");if(s.length>180)s=s.slice(0,177)+"…";var n=($("mNote")&&$("mNote").value.trim())||"";return s+(n?"\n\n"+n:"")+(G.cur.simulacro?"\n\n[simulacro]":"");}
 function doPublish(){var ch=changes(),st=stamp(),d=toJSON(G.cur,st),body={message:commitMsg(ch),content:b64enc(JSON.stringify(d,null,2)+"\n"),branch:G.branch};if(G.sha)body.sha=G.sha;
   $("mGo").disabled=true;$("mGo").textContent="Publicando…";
   api("/repos/"+G.repo+"/contents/alerta.json",{method:"PUT",body:body}).then(function(r){
     G.sha=r.content.sha;G.cur.actualizado=st;G.orig=clone(G.cur);$("modal").classList.add("hidden");render();window.scrollTo(0,0);
-    showOk('<b>Publicado.</b> <span id="liveSt">GitHub está poniendo el cambio en línea (suele tardar 1 a 2 minutos)…</span>');loadHist();watchLive(st);
-  }).catch(function(e){var m=e.status===409||e.status===422?"Otra persona cambió las alertas recién. Tocá «Actualizar», revisá y volvé a publicar.":e.status===401?"La llave venció. Salí y conectá con una llave nueva.":e.status===403?"La llave no tiene permiso de escritura (Contents: Read and write).":(e.message||"No se pudo publicar.");
-    $("mMsg").innerHTML='<div class="err">'+esc(m)+'</div>';$("mGo").disabled=false;$("mGo").textContent="Publicar ahora";});}
+    showOk('<b>Publicado.</b> <span id="liveSt">GitHub está poniendo el cambio en línea (suele tardar 1 a 2 minutos)…</span>'+(G.push?'<br><span class="small">Los avisos a los celulares salen solos desde GitHub en 1 a 2 minutos. <a href="https://github.com/'+esc(G.repo)+'/actions/workflows/avisos.yml" target="_blank" rel="noopener">Ver el envío ↗</a></span>':''));setTimeout(loadPush,20000);loadHist();watchLive(st);
+  }).catch(function(e){var m=e.status===409||e.status===422?"Otra persona cambió las alertas recién. Tocá «Actualizar», revisá y volvé a publicar.":e.status===401?"La llave venció. Salí y conectá con una llave nueva.":e.status===403?"FIX403":(e.message||"No se pudo publicar.");
+    $("mMsg").innerHTML=m==="FIX403"?fix403HTML(e.message):'<div class="err">'+esc(m)+'</div>';$("mGo").disabled=false;$("mGo").textContent="Publicar ahora";});}
 function watchLive(st){var n=0;clearInterval(G.lt);G.lt=setInterval(function(){n++;
   fetch(liveURL()+"alerta.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(d){if(d&&d.actualizado===st){clearInterval(G.lt);var el=$("liveSt");if(el)el.innerHTML='Ya está en línea. Las apps abiertas lo muestran en hasta 5 minutos y las que se abren ahora, al instante.';}}).catch(function(){});
   if(n>36){clearInterval(G.lt);var el=$("liveSt");if(el)el.textContent="GitHub está tardando más de lo normal en publicar. Revisá en unos minutos con «Abrir la app».";}},5000);}
+
+/* ---------- Avisos con la app cerrada ---------- */
+var RULES='rules_version = \'2\';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /subs/{id} {\n      allow read: if false;\n      allow delete: if true;\n      allow create, update: if request.resource.data.keys().hasOnly([\'endpoint\', \'p256dh\', \'auth\', \'loc\', \'reg\', \'ts\'])\n        && request.resource.data.endpoint is string\n        && request.resource.data.endpoint.size() < 800\n        && request.resource.data.endpoint.matches(\'https://.+\')\n        && request.resource.data.p256dh is string && request.resource.data.p256dh.size() < 200\n        && request.resource.data.auth is string && request.resource.data.auth.size() < 80\n        && request.resource.data.loc is string && request.resource.data.loc.size() < 80\n        && request.resource.data.reg is string && request.resource.data.reg.size() < 80\n        && request.resource.data.ts is int;\n    }\n    match /{document=**} {\n      allow read, write: if false;\n    }\n  }\n}\n';
+G.push=null;G.pushSha=null;G.wf=null;G.run=null;G.keys=null;G.pushEdit=false;
+function loadPush(){
+  api("/repos/"+G.repo+"/contents/push-config.json?ref="+encodeURIComponent(G.branch)).then(function(f){G.pushSha=f.sha;try{G.push=JSON.parse(b64dec(f.content));}catch(e){G.push=null;}},function(){G.push=null;G.pushSha=null;})
+  .then(function(){return api("/repos/"+G.repo+"/contents/.github/workflows/avisos.yml?ref="+encodeURIComponent(G.branch)).then(function(){G.wf=true;},function(e){G.wf=e.status===404?false:null;});})
+  .then(function(){return api("/repos/"+G.repo+"/actions/workflows/avisos.yml/runs?per_page=1").then(function(r){G.run=r&&r.workflow_runs&&r.workflow_runs[0]||"none";},function(){G.run=null;});})
+  .then(function(){var el=$("pushBox");if(el)el.innerHTML=pushHTML();});}
+function st(ok){return ok===true?'<span class="st ok">✓</span>':ok===false?'<span class="st no">!</span>':'<span class="st">?</span>';}
+function runTxt(r){if(!r||r==="none")return "";var est=r.status!=="completed"?"enviando ahora…":r.conclusion==="success"?"salió bien":"falló: tocá para ver qué pasó";
+  return '<p class="small" style="margin:6px 0 0">Último envío: '+esc(fmtV(r.created_at))+' · <a href="'+esc(r.html_url)+'" target="_blank" rel="noopener">'+esc(est)+' ↗</a></p>';}
+function pushHTML(){
+  var repoURL="https://github.com/"+G.repo,ready=G.push&&G.wf;
+  var h='<p style="margin-top:0">'+(ready?'<b>Funcionando.</b> Cada vez que publicás, GitHub manda un aviso con sonido y vibración a los celulares de las localidades que cambiaron, aunque tengan la app cerrada. También avisa cuando una alerta termina.':'Para que los celulares suenen con la app cerrada hay que configurar esto <b>una sola vez</b>. Son 4 pasos, unos 20 minutos.')+'</p>';
+  h+='<ul class="chk">';
+  h+='<li>'+st(G.wf)+'<div><b>Archivo de envío en GitHub</b><br><span class="small muted">'+(G.wf?'Está en <code>.github/workflows/avisos.yml</code>.':G.wf===false?'Falta subir <code>.github/workflows/avisos.yml</code> y la carpeta <code>avisos</code> (vienen en el zip). La guía <code>LEEME-AVISOS.md</code> explica cómo.':'No pudimos comprobarlo.')+'</span></div></li>';
+  h+='<li>'+st(!!G.push)+'<div><b>Base de datos de Firebase y llaves de avisos</b><br><span class="small muted">'+(G.push?'Proyecto <code>'+esc(G.push.projectId)+'</code>.':'Falta: seguí los pasos de abajo.')+'</span></div></li>';
+  h+='<li>'+st(G.run&&G.run!=="none"?G.run.conclusion==="success"||G.run.status!=="completed":null)+'<div><b>Los 3 secretos en GitHub</b><br><span class="small muted">VAPID_PUBLIC, VAPID_PRIVATE y FIREBASE_SERVICE_ACCOUNT. Se comprueban en el primer envío. <a href="'+esc(repoURL)+'/settings/secrets/actions" target="_blank" rel="noopener">Ver secretos ↗</a></span>'+runTxt(G.run)+(G.run===null&&G.wf?'<p class="small muted" style="margin:6px 0 0">Para ver acá cómo salió cada envío, sumale a tu llave el permiso <b>Actions: Read-only</b>. Mientras tanto, miralo en <a href="'+esc(repoURL)+'/actions" target="_blank" rel="noopener">GitHub Actions ↗</a>.</p>':'')+'</div></li>';
+  h+='</ul>';
+  if(ready&&!G.pushEdit&&!G.keys){h+='<div class="row"><a class="btn ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="'+esc(repoURL)+'/actions/workflows/avisos.yml" target="_blank" rel="noopener">Ver envíos ↗</a><button class="btn ghost" id="pEdit">Cambiar configuración</button></div><p class="small muted">Para probar: publicá una alerta en modo <b>simulacro</b> con vencimiento de 10 minutos.</p>';return h;}
+  if(G.keys)return h+keysHTML();
+  h+='<details'+(G.push?'':' open')+' style="margin-top:8px"><summary><b>Paso 1 · Crear la base de datos (Firebase, gratis)</b></summary><ol class="how">'+
+    '<li>Entrá a <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> con tu cuenta de Google y tocá <b>Crear un proyecto</b>. Nombre: <code>alerta-confluencia</code>. Google Analytics: desactivado.</li>'+
+    '<li>En el menú, <b>Compilación → Firestore Database → Crear base de datos</b>. Ubicación: <code>southamerica-east1 (São Paulo)</code>. Elegí <b>modo de producción</b>.</li>'+
+    '<li>En Firestore, pestaña <b>Reglas</b>: borrá todo, pegá estas reglas y tocá <b>Publicar</b>.<pre class="rules" id="rulesTxt">'+esc(RULES)+'</pre><button class="btn ghost" data-copy="rules">Copiar reglas</button></li>'+
+    '<li>Tocá el engranaje → <b>Configuración del proyecto</b> → en «Tus apps» tocá el ícono <b>&lt;/&gt;</b> (web), poné de nombre <code>Alerta Confluencia</code> y registrala (sin Hosting). Copiá de lo que aparece el <b>projectId</b> y la <b>apiKey</b> y pegalos acá abajo.</li></ol></details>';
+  h+='<div style="margin-top:10px"><b>Paso 2 · Datos de Firebase y llaves de avisos</b><label class="f" for="fbPid">projectId</label><input type="text" id="fbPid" placeholder="alerta-confluencia-1a2b3" value="'+esc(G.push&&G.push.projectId||"")+'"><label class="f" for="fbKey">apiKey</label><input type="text" id="fbKey" placeholder="AIza…" value="'+esc(G.push&&G.push.apiKey||"")+'">'+
+    (G.push?'<p class="warnbox small"><b>Si generás llaves nuevas</b>, cada celular vuelve a anotarse solo la próxima vez que abra la app. Hasta entonces no le llegan avisos. Hacelo solo si perdiste la llave privada.</p><label class="row small" style="gap:8px"><input type="checkbox" id="pNewKeys"> Generar llaves nuevas</label>':'')+
+    '<button class="btn block" id="pSave" style="margin-top:12px">'+(G.push?'Guardar':'Generar llaves y guardar')+'</button>'+(G.push?'<button class="btn ghost block" id="pCancel" style="margin-top:8px">Cancelar</button>':'')+'<div id="pMsg"></div></div>';
+  return h;}
+function keysHTML(){var k=G.keys,sec="https://github.com/"+G.repo+"/settings/secrets/actions/new";
+  return '<div class="okmsg"><b>Paso 3 · Cargá estos 3 secretos en GitHub.</b> La llave privada se muestra <b>solo ahora</b>: copiala antes de salir de esta pantalla.</div>'+
+  (k.priv?'<div class="copyrow"><b>VAPID_PUBLIC</b><button class="btn ghost" data-copy="pub">Copiar</button></div><div class="keybox">'+esc(k.pub)+'</div>'+
+  '<div class="copyrow"><b>VAPID_PRIVATE</b><button class="btn ghost" data-copy="priv">Copiar</button></div><div class="keybox">'+esc(k.priv)+'</div>':'<p class="small">Las llaves de avisos no cambiaron: los secretos VAPID que ya cargaste siguen sirviendo.</p>')+
+  '<p class="small" style="margin-top:10px"><b>FIREBASE_SERVICE_ACCOUNT:</b> en Firebase, engranaje → Configuración del proyecto → <b>Cuentas de servicio</b> → <b>Generar nueva clave privada</b>. Se baja un archivo .json: abrilo, copiá <b>todo</b> el contenido y pegalo como valor del secreto.</p>'+
+  '<ol class="how small"><li>Abrí <a href="'+esc(sec)+'" target="_blank" rel="noopener">Nuevo secreto en GitHub ↗</a>.</li><li>En <b>Name</b> escribí el nombre (por ejemplo <code>VAPID_PUBLIC</code>), en <b>Secret</b> pegá el valor y tocá <b>Add secret</b>.</li><li>Repetí para los tres.</li></ol>'+
+  '<p class="small"><b>Paso 4 · Probar:</b> publicá un simulacro y mirá «Último envío» acá arriba.</p><button class="btn block" id="pDone">Ya cargué los secretos</button>';}
+function genVapid(){return crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]).then(function(kp){
+  return Promise.all([crypto.subtle.exportKey("raw",kp.publicKey),crypto.subtle.exportKey("jwk",kp.privateKey)]).then(function(r){
+    var b=new Uint8Array(r[0]),t="";for(var i=0;i<b.length;i++)t+=String.fromCharCode(b[i]);
+    return {pub:btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),priv:r[1].d};});});}
+function savePush(){var pid=$("fbPid").value.trim(),key=$("fbKey").value.trim(),nk=!G.push||($("pNewKeys")&&$("pNewKeys").checked);
+  if(!/^[a-z0-9-]{4,40}$/.test(pid)){$("pMsg").innerHTML='<div class="err">El projectId tiene solo minúsculas, números y guiones (por ejemplo <code>alerta-confluencia-1a2b3</code>).</div>';return;}
+  if(!/^AIza[0-9A-Za-z_-]{20,}$/.test(key)){$("pMsg").innerHTML='<div class="err">La apiKey empieza con <code>AIza</code>. Copiala completa desde Firebase.</div>';return;}
+  $("pSave").disabled=true;$("pSave").textContent="Guardando…";
+  (nk?genVapid():Promise.resolve({pub:G.push.vapidPublic,priv:null})).then(function(k){
+    var cfg={_nota:"Configuración pública de los avisos de Alerta Confluencia. La llave privada NO va acá: está en los secretos de GitHub.",projectId:pid,apiKey:key,vapidPublic:k.pub};
+    var body={message:"Avisos: "+(nk?"llaves nuevas y ":"")+"configuración de Firebase ("+pid+")",content:b64enc(JSON.stringify(cfg,null,2)+"\n"),branch:G.branch};if(G.pushSha)body.sha=G.pushSha;
+    return api("/repos/"+G.repo+"/contents/push-config.json",{method:"PUT",body:body}).then(function(r){G.pushSha=r.content.sha;G.push=cfg;G.keys=k;G.pushEdit=false;$("pushBox").innerHTML=pushHTML();});
+  }).catch(function(e){$("pSave").disabled=false;$("pSave").textContent="Reintentar";$("pMsg").innerHTML=e.status===403?fix403HTML(e.message):'<div class="err">'+esc(e.message||"No se pudo guardar.")+'</div>';});}
+document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+  if(b.id==="pEdit"){G.pushEdit=true;$("pushBox").innerHTML=pushHTML();return;}
+  if(b.id==="pCancel"){G.pushEdit=false;$("pushBox").innerHTML=pushHTML();return;}
+  if(b.id==="pSave"){savePush();return;}
+  if(b.id==="pDone"){if(G.keys&&G.keys.priv&&!confirm("¿Ya copiaste la llave privada en los secretos de GitHub? Después no se puede volver a ver."))return;G.keys=null;loadPush();$("pushBox").innerHTML=pushHTML();return;}
+  if(b.hasAttribute("data-copy")){var w=b.getAttribute("data-copy"),t=w==="rules"?RULES:w==="pub"?G.keys.pub:G.keys.priv;
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent="Copiado ✓";setTimeout(function(){b.textContent="Copiar";},2000);},function(){prompt("Copiá este texto:",t);});return;}
+});
+window.addEventListener("beforeunload",function(e){if(G.keys&&G.keys.priv){e.preventDefault();e.returnValue="";}});
 
 if(G.tok)connect();else viewLogin();
 })();
